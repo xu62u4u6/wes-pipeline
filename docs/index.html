@@ -1,0 +1,1812 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WES Somatic Pipeline 演進與 SEQC2 全染色體實測</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface: #f8fafc;
+      --surface-alt: #f1f5f9;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --ink: #0f172a;
+      --ink-muted: #475569;
+      --ink-faint: #64748b;
+
+      --modern: #0f766e;
+      --modern-bg: #f0fdfa;
+      --modern-border: #99f6e4;
+
+      --ensemble: #1d4ed8;
+      --ensemble-bg: #eff6ff;
+      --ensemble-border: #bfdbfe;
+
+      --legacy: #b45309;
+      --legacy-bg: #fffbeb;
+      --legacy-border: #fde68a;
+
+      --danger: #b91c1c;
+      --danger-bg: #fef2f2;
+      --danger-border: #fecaca;
+
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: "Inter", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    html {
+      scroll-behavior: smooth;
+      color: var(--ink);
+      background: var(--bg);
+      font-family: var(--sans);
+      font-size: 15px;
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { transition: none !important; animation: none !important; }
+    }
+
+    body { margin: 0; }
+
+    /* Top navigation bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-inner {
+      max-width: 1140px;
+      margin: 0 auto;
+      padding: 0.75rem 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      font-weight: 700;
+      font-size: 0.98rem;
+      color: var(--ink);
+      text-decoration: none;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-mark {
+      width: 22px;
+      height: 22px;
+      color: var(--modern);
+      flex-shrink: 0;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 1.25rem;
+      flex-wrap: wrap;
+      font-size: 0.88rem;
+    }
+
+    .nav-links a {
+      color: var(--ink-muted);
+      text-decoration: none;
+      font-weight: 500;
+    }
+
+    .nav-links a:hover,
+    .nav-links a:focus-visible {
+      color: var(--ink);
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+
+    .nav-repo {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.32rem 0.7rem;
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      color: var(--ink) !important;
+      background: var(--surface);
+      font-size: 0.84rem;
+    }
+
+    .nav-repo:hover {
+      background: var(--surface-alt);
+      text-decoration: none !important;
+    }
+
+    /* Main container */
+    main {
+      max-width: 1140px;
+      margin: 0 auto;
+      padding: 2rem 1.5rem 4.5rem;
+    }
+
+    /* Report Header */
+    .report-header {
+      padding-bottom: 1.75rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .report-header h1 {
+      margin: 0 0 0.65rem;
+      font-size: clamp(1.6rem, 3vw, 2.25rem);
+      line-height: 1.22;
+      letter-spacing: -0.025em;
+      font-weight: 750;
+      color: var(--ink);
+    }
+
+    .report-lead {
+      margin: 0 0 1.25rem;
+      max-width: 78ch;
+      color: var(--ink-muted);
+      font-size: 1.02rem;
+    }
+
+    .meta-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem 1.5rem;
+      font-size: 0.86rem;
+      color: var(--ink-faint);
+      padding-top: 0.4rem;
+    }
+
+    .meta-strip strong {
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    /* Key empirical metrics strip (hairline grid, no nested card clutter) */
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 2.5rem;
+    }
+
+    .kpi-cell {
+      padding: 1.25rem 1.25rem 1.25rem 0;
+      border-right: 1px solid var(--border);
+      padding-left: 1.25rem;
+    }
+
+    .kpi-cell:first-child { padding-left: 0; }
+    .kpi-cell:last-child { border-right: none; padding-right: 0; }
+
+    .kpi-label {
+      font-size: 0.84rem;
+      color: var(--ink-muted);
+      margin-bottom: 0.25rem;
+      font-weight: 500;
+    }
+
+    .kpi-value {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 1.85rem;
+      font-weight: 700;
+      line-height: 1.15;
+      letter-spacing: -0.03em;
+      color: var(--ink);
+    }
+
+    .kpi-value.accent-modern { color: var(--modern); }
+    .kpi-value.accent-ensemble { color: var(--ensemble); }
+
+    .kpi-delta {
+      margin-top: 0.35rem;
+      font-size: 0.83rem;
+      color: var(--ink-faint);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Sections */
+    section {
+      padding: 2.5rem 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    section:last-of-type { border-bottom: none; }
+
+    .section-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+      margin-bottom: 1.25rem;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 1.38rem;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      color: var(--ink);
+    }
+
+    h3 {
+      margin: 1.75rem 0 0.75rem;
+      font-size: 1.05rem;
+      font-weight: 650;
+      color: var(--ink);
+    }
+
+    .section-note {
+      margin: 0 0 1.25rem;
+      color: var(--ink-muted);
+      max-width: 82ch;
+    }
+
+    /* Interactive Legacy Pipeline Diagram */
+    .diagram-frame {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.1rem 1rem 0.9rem;
+      overflow-x: auto;
+    }
+
+    .diagram-hint {
+      font-size: 0.83rem;
+      color: var(--ink-faint);
+      margin-bottom: 0.65rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .legend-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 1rem;
+      font-size: 0.82rem;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.38rem;
+      color: var(--ink-muted);
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .legacy-svg {
+      display: block;
+      width: 100%;
+      min-width: 860px;
+      height: auto;
+    }
+
+    .pipe-node {
+      cursor: pointer;
+      outline: none;
+    }
+
+    .pipe-node rect.node-box {
+      transition: stroke 120ms ease, fill 120ms ease;
+    }
+
+    .pipe-node:hover rect.node-box,
+    .pipe-node:focus-visible rect.node-box {
+      stroke: var(--ink);
+      stroke-width: 2;
+    }
+
+    .pipe-node.active rect.node-box {
+      stroke: var(--danger);
+      stroke-width: 2.2;
+      fill: var(--danger-bg);
+    }
+
+    .pipe-node.active.node-ok rect.node-box {
+      stroke: var(--ink);
+      fill: #ffffff;
+    }
+
+    /* Stage inspection panel */
+    .stage-inspector {
+      margin-top: 1rem;
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--danger);
+      border-radius: 6px;
+      background: #ffffff;
+      padding: 1rem 1.25rem;
+      display: grid;
+      grid-template-columns: 1.1fr 1.1fr 1.1fr;
+      gap: 1.25rem;
+    }
+
+    .stage-inspector.is-neutral {
+      border-left-color: var(--ink-faint);
+    }
+
+    .stage-inspector-title {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding-bottom: 0.65rem;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .stage-inspector-title strong {
+      font-size: 1rem;
+      color: var(--ink);
+    }
+
+    .stage-tag {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      padding: 0.15rem 0.5rem;
+      border-radius: 4px;
+      font-weight: 600;
+    }
+
+    .stage-tag.defect {
+      background: var(--danger-bg);
+      color: var(--danger);
+      border: 1px solid var(--danger-border);
+    }
+
+    .stage-tag.neutral {
+      background: var(--surface-alt);
+      color: var(--ink-muted);
+      border: 1px solid var(--border);
+    }
+
+    .inspect-col-label {
+      font-size: 0.8rem;
+      font-weight: 650;
+      color: var(--ink-faint);
+      margin-bottom: 0.3rem;
+    }
+
+    .inspect-col-body {
+      font-size: 0.91rem;
+      color: var(--ink);
+      margin: 0;
+    }
+
+    .inspect-col-body code {
+      font-family: var(--mono);
+      font-size: 0.84em;
+      background: var(--surface-alt);
+      padding: 0.1rem 0.32rem;
+      border-radius: 3px;
+    }
+
+    /* Tables */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #ffffff;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.89rem;
+      text-align: left;
+    }
+
+    thead th {
+      background: var(--surface);
+      color: var(--ink-muted);
+      font-weight: 650;
+      padding: 0.72rem 0.85rem;
+      border-bottom: 1px solid var(--border-strong);
+      white-space: nowrap;
+    }
+
+    tbody td {
+      padding: 0.7rem 0.85rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    tbody tr:last-child td { border-bottom: none; }
+
+    td.num, th.num {
+      text-align: right;
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    th.sortable {
+      cursor: pointer;
+      user-select: none;
+    }
+
+    th.sortable:hover { color: var(--ink); }
+    th.sortable.active-sort { color: var(--modern); }
+
+    tr.row-highlight-modern {
+      background: var(--modern-bg);
+    }
+
+    tr.row-highlight-ensemble {
+      background: var(--ensemble-bg);
+    }
+
+    tr.row-highlight-legacy {
+      background: var(--legacy-bg);
+    }
+
+    .status-pass {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      color: var(--modern);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .status-fail {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      color: var(--danger);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .status-warn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      color: var(--legacy);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    /* Filter Tabs */
+    .filter-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+      margin-bottom: 1.15rem;
+    }
+
+    .tab-group {
+      display: inline-flex;
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      overflow: hidden;
+      background: var(--surface);
+    }
+
+    .tab-btn {
+      appearance: none;
+      border: none;
+      border-right: 1px solid var(--border-strong);
+      background: transparent;
+      color: var(--ink-muted);
+      padding: 0.45rem 0.9rem;
+      font-family: var(--sans);
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .tab-btn:last-child { border-right: none; }
+
+    .tab-btn:hover { background: var(--surface-alt); color: var(--ink); }
+
+    .tab-btn.active {
+      background: var(--ink);
+      color: #ffffff;
+    }
+
+    /* Charts Grid */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 1.25rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .chart-panel {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #ffffff;
+      padding: 1rem 1.1rem;
+    }
+
+    .chart-title {
+      font-size: 0.94rem;
+      font-weight: 650;
+      color: var(--ink);
+      margin: 0 0 0.25rem;
+    }
+
+    .chart-sub {
+      font-size: 0.82rem;
+      color: var(--ink-faint);
+      margin: 0 0 0.75rem;
+    }
+
+    .chart-svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .scatter-point {
+      cursor: pointer;
+    }
+
+    .scatter-point:focus-visible circle {
+      stroke: var(--ink);
+      stroke-width: 2.5;
+    }
+
+    .point-inspector {
+      margin-top: 0.75rem;
+      padding: 0.7rem 0.85rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.84rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem 1.15rem;
+      align-items: baseline;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .point-inspector strong {
+      color: var(--ink);
+      font-weight: 650;
+    }
+
+    .point-inspector .mono {
+      font-family: var(--mono);
+      color: var(--ink);
+    }
+
+    /* Methodology disclosure */
+    .method-box {
+      margin-top: 1.25rem;
+      padding: 1rem 1.2rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.88rem;
+      color: var(--ink-muted);
+    }
+
+    .method-box ul {
+      margin: 0.4rem 0 0;
+      padding-left: 1.25rem;
+    }
+
+    .method-box li { margin-bottom: 0.35rem; }
+    .method-box li:last-child { margin-bottom: 0; }
+    .method-box strong { color: var(--ink); }
+
+    /* Code blocks */
+    .code-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.25rem;
+      margin-top: 1rem;
+    }
+
+    .code-block {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      background: #0f172a;
+      color: #e2e8f0;
+    }
+
+    .code-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.55rem 0.9rem;
+      background: #1e293b;
+      border-bottom: 1px solid #334155;
+      font-size: 0.82rem;
+      color: #cbd5e1;
+      font-weight: 600;
+    }
+
+    .copy-btn {
+      appearance: none;
+      border: 1px solid #475569;
+      background: transparent;
+      color: #e2e8f0;
+      border-radius: 4px;
+      padding: 0.18rem 0.55rem;
+      font-size: 0.78rem;
+      font-family: var(--sans);
+      cursor: pointer;
+    }
+
+    .copy-btn:hover { background: #334155; }
+
+    .code-block pre {
+      margin: 0;
+      padding: 0.9rem 1rem;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 0.81rem;
+      line-height: 1.55;
+    }
+
+    code.inline {
+      font-family: var(--mono);
+      font-size: 0.86em;
+      background: var(--surface-alt);
+      padding: 0.1rem 0.32rem;
+      border-radius: 3px;
+      color: var(--ink);
+    }
+
+    footer {
+      max-width: 1140px;
+      margin: 0 auto;
+      padding: 1.5rem 1.5rem 2.5rem;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      font-size: 0.84rem;
+      color: var(--ink-faint);
+    }
+
+    footer a {
+      color: var(--ink-muted);
+      text-decoration: none;
+    }
+
+    footer a:hover { text-decoration: underline; }
+
+    /* Responsive */
+    @media (max-width: 960px) {
+      .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .kpi-cell { padding: 1rem 0.75rem; border-right: none; border-bottom: 1px solid var(--border); }
+      .kpi-cell:nth-child(odd) { padding-left: 0; border-right: 1px solid var(--border); }
+      .kpi-cell:nth-child(even) { padding-right: 0; }
+      .kpi-cell:nth-last-child(-n+2) { border-bottom: none; }
+      .charts-grid { grid-template-columns: 1fr; }
+      .stage-inspector { grid-template-columns: 1fr; gap: 0.85rem; }
+      .code-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 600px) {
+      .topbar-inner { padding: 0.65rem 1rem; }
+      .nav-links { gap: 0.8rem; font-size: 0.82rem; }
+      main { padding: 1.4rem 1rem 3rem; }
+      .kpi-strip { grid-template-columns: 1fr; }
+      .kpi-cell, .kpi-cell:nth-child(odd), .kpi-cell:nth-child(even) {
+        padding: 0.85rem 0;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+      .kpi-cell:last-child { border-bottom: none; }
+      .tab-btn { padding: 0.4rem 0.65rem; font-size: 0.81rem; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#top">
+        <svg class="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M4 6c4 0 4 12 8 12s4-12 8-12" />
+          <path d="M4 18c4 0 4-12 8-12s4 12 8 12" opacity="0.45" />
+          <line x1="7" y1="9" x2="7" y2="15" />
+          <line x1="12" y1="6" x2="12" y2="18" />
+          <line x1="17" y1="9" x2="17" y2="15" />
+        </svg>
+        <span>Open WES Somatic Pipeline</span>
+      </a>
+      <nav class="nav-links" aria-label="章節導覽">
+        <a href="#legacy">舊版流程與缺陷</a>
+        <a href="#architecture">架構對照</a>
+        <a href="#benchmark">SEQC2 實測</a>
+        <a href="#strategy">策略選擇</a>
+        <a href="#quickstart">快速重現</a>
+        <a class="nav-repo" href="https://github.com/xu62u4u6/wes-pipeline" target="_blank" rel="noopener noreferrer">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 2C6.48 2 2 6.58 2 12.26c0 4.54 2.87 8.39 6.84 9.75.5.09.68-.22.68-.49 0-.24-.01-.88-.01-1.73-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.89 1.56 2.34 1.11 2.91.85.09-.66.35-1.11.63-1.37-2.22-.26-4.56-1.14-4.56-5.07 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05A9.38 9.38 0 0 1 12 6.84c.85 0 1.71.12 2.51.35 1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.94-2.34 4.81-4.57 5.06.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.59.69.49A10.27 10.27 0 0 0 22 12.26C22 6.58 17.52 2 12 2Z"/>
+          </svg>
+          GitHub
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <div class="report-header">
+      <h1>WES 體細胞突變流程演進：舊版多工具腳本 vs 新版 Nextflow + DeepSomatic 實測</h1>
+      <p class="report-lead">
+        將 2020–2024 年手寫 Shell 舊流程與 2026 年容器化 Nextflow DSL2 新流程，跑在同一組 SEQC2 HCC1395 全染色體配對 WES BAM 上進行實測。結果顯示：單一深度學習模型 DeepSomatic 在 F1、偽陽性與 Indel 偵測上全面超越舊版三工具投票，而 Mutect2 與 DeepSomatic 交集可將全外顯子偽陽性壓低至 5 筆。
+      </p>
+      <div class="meta-strip">
+        <span>基準資料集：<strong>SEQC2 HCC1395 / HCC1395BL Paired WES（All-Chr）</strong></span>
+        <span>參考基因體：<strong>GRCh38.d1.vd1</strong></span>
+        <span>評估區間：<strong>Exome v6 ∩ SEQC2 High-Confidence</strong></span>
+        <span>官方真值：<strong>863 筆（825 SNV + 38 Indel）</strong></span>
+      </div>
+    </div>
+
+    <div class="kpi-strip" aria-label="核心實測摘要">
+      <div class="kpi-cell">
+        <div class="kpi-label">DeepSomatic 單跑整體 F1</div>
+        <div class="kpi-value accent-modern">0.872</div>
+        <div class="kpi-delta">+0.061 勝過舊版三工具投票（0.811）</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-label">Mutect2 ∩ DeepSomatic 精準度</div>
+        <div class="kpi-value accent-ensemble">99.2%</div>
+        <div class="kpi-delta">628 TP / 僅 5 筆偽陽性（全外顯子）</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-label">DeepSomatic 單跑偽陽性</div>
+        <div class="kpi-value">16 筆</div>
+        <div class="kpi-delta">比舊版投票（49 筆）減少 67%</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-label">Indel F1（Mutect2 ∩ DeepSomatic）</div>
+        <div class="kpi-value accent-modern">0.754</div>
+        <div class="kpi-delta">+0.136 勝過舊版投票（0.618）</div>
+      </div>
+    </div>
+
+    <!-- Section 1: Legacy Workflow -->
+    <section id="legacy">
+      <div class="section-head">
+        <h2>1. 舊版流程實況與已確認缺陷（2020–2024）</h2>
+      </div>
+      <p class="section-note">
+        舊版 WES 分析由多支獨立 Shell 腳本串接完成，依賴固定本機 Conda 環境與手動迴圈指定樣本編號。下圖為實際腳本盤點出的完整鏈路，紅點標示已於腳本審查或實測中確認的失效風險；點擊任一節點查看具體技術缺陷。
+      </p>
+
+      <div class="diagram-frame">
+        <div class="diagram-hint">
+          <span>點擊下方流程節點以檢視詳細缺陷與新版對應解法</span>
+          <span class="legend-inline">
+            <span class="legend-item"><span class="dot" style="background: var(--danger);"></span>已確認缺陷／過時環節</span>
+            <span class="legend-item"><span class="dot" style="background: var(--ink-faint);"></span>基本步驟</span>
+          </span>
+        </div>
+
+        <svg class="legacy-svg" viewBox="0 0 980 218" role="img" aria-label="舊版 WES 分析流程圖">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#94a3b8" />
+            </marker>
+          </defs>
+
+          <!-- Connecting arrows -->
+          <g stroke="#94a3b8" stroke-width="1.6" fill="none">
+            <line x1="126" y1="68" x2="152" y2="68" marker-end="url(#arrow)" />
+            <line x1="274" y1="68" x2="300" y2="68" marker-end="url(#arrow)" />
+            <line x1="422" y1="68" x2="448" y2="68" marker-end="url(#arrow)" />
+            <!-- Fork to 4 callers -->
+            <path d="M 578 68 L 598 68 L 598 30 L 614 30" marker-end="url(#arrow)" />
+            <path d="M 578 68 L 614 68" marker-end="url(#arrow)" />
+            <path d="M 578 68 L 598 68 L 598 112 L 614 112" marker-end="url(#arrow)" />
+            <path d="M 578 68 L 598 68 L 598 156 L 614 156" marker-end="url(#arrow)" />
+            <!-- Converge to Merge -->
+            <path d="M 744 30 L 760 30 L 760 92 L 774 92" marker-end="url(#arrow)" />
+            <path d="M 744 68 L 760 68 L 760 92" />
+            <path d="M 744 112 L 760 112 L 760 92" />
+            <path d="M 744 156 L 760 156 L 760 92" />
+            <!-- Merge to VEP -->
+            <line x1="870" y1="92" x2="886" y2="92" marker-end="url(#arrow)" />
+          </g>
+
+          <!-- Node 1: Trimmomatic -->
+          <g class="pipe-node node-ok" data-stage="trim" tabindex="0" role="button" aria-label="Trimmomatic 0.39 步驟">
+            <rect class="node-box" x="12" y="34" width="114" height="68" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4" />
+            <text x="69" y="59" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">Trimmomatic</text>
+            <text x="69" y="76" text-anchor="middle" font-size="10.5" fill="#475569">v0.39 修剪</text>
+            <text x="69" y="92" text-anchor="middle" font-size="9.5" fill="#64748b">手動 for 迴圈</text>
+          </g>
+
+          <!-- Node 2: BWA + Picard -->
+          <g class="pipe-node node-ok" data-stage="align" tabindex="0" role="button" aria-label="BWA-MEM 與 Picard 步驟">
+            <rect class="node-box" x="154" y="34" width="120" height="68" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4" />
+            <text x="214" y="59" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">BWA-MEM</text>
+            <text x="214" y="76" text-anchor="middle" font-size="10.5" fill="#475569">0.7.17 + Picard</text>
+            <text x="214" y="92" text-anchor="middle" font-size="9.5" fill="#64748b">MarkDuplicates</text>
+          </g>
+
+          <!-- Node 3: Forced BQSR -->
+          <g class="pipe-node" data-stage="bqsr" tabindex="0" role="button" aria-label="強制 GATK 4.1 BQSR 步驟">
+            <rect class="node-box" x="302" y="34" width="120" height="68" rx="6" fill="#ffffff" stroke="#fca5a5" stroke-width="1.6" />
+            <circle cx="410" cy="46" r="5" fill="#b91c1c" />
+            <text x="360" y="59" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">強制 BQSR</text>
+            <text x="360" y="76" text-anchor="middle" font-size="10.5" fill="#475569">GATK 4.1.0</text>
+            <text x="360" y="92" text-anchor="middle" font-size="9.5" fill="#b91c1c">重寫整顆 BAM</text>
+          </g>
+
+          <!-- Node 4: Hardcoded Env -->
+          <g class="pipe-node" data-stage="env" tabindex="0" role="button" aria-label="本機環境與無隔離步驟">
+            <rect class="node-box" x="450" y="34" width="128" height="68" rx="6" fill="#ffffff" stroke="#fca5a5" stroke-width="1.6" />
+            <circle cx="566" cy="46" r="5" fill="#b91c1c" />
+            <text x="512" y="58" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">4 支獨立腳本</text>
+            <text x="512" y="75" text-anchor="middle" font-size="10.2" fill="#475569">無容器／無續跑</text>
+            <text x="512" y="91" text-anchor="middle" font-size="9.5" fill="#b91c1c">寫死本機路徑</text>
+          </g>
+
+          <!-- 4 Callers stack -->
+          <g class="pipe-node active" data-stage="mutect2_old" tabindex="0" role="button" aria-label="舊版 Mutect2 4.1 缺陷">
+            <rect class="node-box" x="616" y="12" width="128" height="36" rx="5" fill="#fef2f2" stroke="#b91c1c" stroke-width="1.8" />
+            <circle cx="734" cy="22" r="4.5" fill="#b91c1c" />
+            <text x="676" y="28" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">Mutect2 4.1.0</text>
+            <text x="676" y="42" text-anchor="middle" font-size="9.3" fill="#b91c1c">漏跑 OB-model</text>
+          </g>
+
+          <g class="pipe-node" data-stage="muse_old" tabindex="0" role="button" aria-label="舊版 MuSE 缺陷">
+            <rect class="node-box" x="616" y="54" width="128" height="36" rx="5" fill="#ffffff" stroke="#fca5a5" stroke-width="1.5" />
+            <circle cx="734" cy="64" r="4.5" fill="#b91c1c" />
+            <text x="676" y="70" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">MuSE</text>
+            <text x="676" y="84" text-anchor="middle" font-size="9.3" fill="#b91c1c">只偵測 SNV（0 Indel）</text>
+          </g>
+
+          <g class="pipe-node" data-stage="varscan_old" tabindex="0" role="button" aria-label="舊版 VarScan2 缺陷">
+            <rect class="node-box" x="616" y="96" width="128" height="36" rx="5" fill="#ffffff" stroke="#fca5a5" stroke-width="1.5" />
+            <circle cx="734" cy="106" r="4.5" fill="#b91c1c" />
+            <text x="676" y="112" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">VarScan2</text>
+            <text x="676" y="126" text-anchor="middle" font-size="9.3" fill="#b91c1c">mpileup 未加 -l BED</text>
+          </g>
+
+          <g class="pipe-node" data-stage="pindel_old" tabindex="0" role="button" aria-label="舊版 Pindel 缺陷">
+            <rect class="node-box" x="616" y="138" width="128" height="36" rx="5" fill="#ffffff" stroke="#fca5a5" stroke-width="1.5" />
+            <circle cx="734" cy="148" r="4.5" fill="#b91c1c" />
+            <text x="676" y="154" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">Pindel</text>
+            <text x="676" y="168" text-anchor="middle" font-size="9.3" fill="#b91c1c">寫死 insert=250</text>
+          </g>
+
+          <!-- Node 6: Legacy Merge -->
+          <g class="pipe-node" data-stage="merge_old" tabindex="0" role="button" aria-label="舊版合併腳本缺陷">
+            <rect class="node-box" x="776" y="54" width="94" height="76" rx="6" fill="#ffffff" stroke="#fca5a5" stroke-width="1.6" />
+            <circle cx="859" cy="65" r="5" fill="#b91c1c" />
+            <text x="822" y="83" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">手寫合併</text>
+            <text x="822" y="100" text-anchor="middle" font-size="9.8" fill="#475569">Python Script</text>
+            <text x="822" y="116" text-anchor="middle" font-size="9.3" fill="#b91c1c">多項靜默 Bug</text>
+          </g>
+
+          <!-- Node 7: VEP 103 -->
+          <g class="pipe-node" data-stage="vep_old" tabindex="0" role="button" aria-label="舊版 VEP 103 缺陷">
+            <rect class="node-box" x="888" y="54" width="82" height="76" rx="6" fill="#ffffff" stroke="#fca5a5" stroke-width="1.6" />
+            <circle cx="959" cy="65" r="5" fill="#b91c1c" />
+            <text x="928" y="83" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">vcf2maf</text>
+            <text x="928" y="100" text-anchor="middle" font-size="9.8" fill="#475569">VEP 103</text>
+            <text x="928" y="116" text-anchor="middle" font-size="9.3" fill="#b91c1c">2021 舊快取</text>
+          </g>
+
+          <!-- Timeline annotation footer -->
+          <text x="12" y="202" font-size="10.5" fill="#64748b">前處理階段（全手動依序執行）</text>
+          <line x1="12" y1="186" x2="422" y2="186" stroke="#cbd5e1" stroke-width="1" />
+          <text x="616" y="202" font-size="10.5" fill="#64748b">多工具呼叫（無統一正規化）</text>
+          <line x1="616" y1="186" x2="744" y2="186" stroke="#cbd5e1" stroke-width="1" />
+          <text x="776" y="202" font-size="10.5" fill="#64748b">下游合併與註解</text>
+          <line x1="776" y1="186" x2="970" y2="186" stroke="#cbd5e1" stroke-width="1" />
+        </svg>
+      </div>
+
+      <div id="stageInspector" class="stage-inspector" aria-live="polite"></div>
+
+      <h3>多工具合併腳本三代實測對決（6 項邊界陷阱驗證）</h3>
+      <p class="section-note">
+        除 caller 本身過時外，舊版多工具投票邏輯在 WSL2 合成陷阱測試（4 家 caller × 2 樣本）中出現多個會直接污染下游 MAF 的靜默錯誤。第三代統一收斂至 <code class="inline">pymaftools 0.6.0</code> 後 6/6 全數通過。
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>實測陷阱項目</th>
+              <th>Gen 1：舊版手寫 Python 腳本</th>
+              <th>Gen 2：早期容器合併腳本</th>
+              <th>Gen 3：pymaftools 0.6.0（新版標準）</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>1. 低 AD 濾除</strong>（<code class="inline">DP=50, AD=1</code>）</td>
+              <td><span class="status-fail">失敗</span>：程式碼寫成 <code class="inline">DP &gt;= AD</code>，放行 <code class="inline">AD=1</code></td>
+              <td><span class="status-pass">通過</span>：正確以 <code class="inline">min_ad=3</code> 過濾</td>
+              <td><span class="status-pass">通過</span>：嚴格檢核 <code class="inline">min_dp / min_ad / min_af</code></td>
+            </tr>
+            <tr>
+              <td><strong>2. 跨樣本 1-caller 隔離</strong>（CASE1 僅 MuSE、CASE2 僅 Mutect2）</td>
+              <td><span class="status-fail">失敗</span>：<code class="inline">groupby.agg('max')</code> 跨樣本假造 2-caller 共識</td>
+              <td><span class="status-pass">通過</span>：單樣本獨立計算投票</td>
+              <td><span class="status-pass">通過</span>：嚴格以樣本為單位計票並輸出統計</td>
+            </tr>
+            <tr>
+              <td><strong>3. 空 VCF 容錯</strong>（無 Indel 變異）</td>
+              <td><span class="status-fail">崩潰</span>：<code class="inline">ValueError: Columns must be same length</code></td>
+              <td><span class="status-pass">通過</span>：跳過空檔</td>
+              <td><span class="status-pass">通過</span>：自動相容多檔與空 VCF</td>
+            </tr>
+            <tr>
+              <td><strong>4. VarScan2 樣本欄名混用</strong>（<code class="inline">NORMAL/TUMOR</code> vs 樣本 ID）</td>
+              <td><span class="status-warn">未驗證</span>：僅輸出 6 欄非標準 VCF</td>
+              <td><span class="status-fail">崩潰</span>：<code class="inline">ValueError: tumor sample not found</code></td>
+              <td><span class="status-pass">通過</span>：自動偵測 8 家 caller 欄名格式</td>
+            </tr>
+            <tr>
+              <td><strong>5. Paired / Tumor-only 混合輸出</strong></td>
+              <td><span class="status-fail">失敗</span>：無表頭、無 <code class="inline">FORMAT</code> 欄</td>
+              <td><span class="status-fail">格式錯位</span>：表頭 11 欄，資料列混出 10 欄</td>
+              <td><span class="status-pass">通過</span>：標準 VCFv4.2 穩定 11 欄，缺值補 <code class="inline">.</code></td>
+            </tr>
+            <tr>
+              <td><strong>6. 基因組數值座標排序</strong>（<code class="inline">900 &lt; 10000</code>）</td>
+              <td><span class="status-fail">錯誤</span>：<code class="inline">POS</code> 以字串排序（<code class="inline">10000</code> 排在 <code class="inline">900</code> 前）</td>
+              <td><span class="status-warn">未排序</span>：依雜湊順序輸出</td>
+              <td><span class="status-pass">通過</span>：<code class="inline">sort=True</code> 依染色體與整數座標排序</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Section 2: Architecture Comparison -->
+    <section id="architecture">
+      <div class="section-head">
+        <h2>2. 舊版 vs 新版架構對照</h2>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 17%;">流程層級</th>
+              <th style="width: 39%;">舊版 Shell 流程（2020–2024）</th>
+              <th style="width: 44%;">新版 Nextflow DSL2 流程（2026）</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>前處理與比對</strong></td>
+              <td>Trimmomatic 0.39 + BWA-MEM 0.7.17 + Picard MarkDuplicates + <strong>強制 GATK 4.1.0 BQSR</strong>（重寫整顆 BAM）。</td>
+              <td><code class="inline">fastp 0.23.4</code> + <code class="inline">bwa-mem2 2.2.1</code>（2–3x 加速）+ <code class="inline">samtools markdup</code>；預設 <code class="inline">--skip_bqsr true</code>（對深度學習與局部組裝 caller 不必重寫 BAM，仍保留參數可切換）。</td>
+            </tr>
+            <tr>
+              <td><strong>體細胞變異偵測</strong></td>
+              <td>GATK 4.1.0 Mutect2（漏跑 <code class="inline">LearnReadOrientationModel</code>）+ MuSE（僅 SNV）+ VarScan2（全基因體 mpileup）+ Pindel（寫死 insert size）。</td>
+              <td><strong>Google DeepSomatic 1.11.0</strong>（支援 GPU 加速，原生處理 SNV + Indel）+ <strong>GATK 4.6.1.0 Mutect2</strong>（完整 F1R2 方向偏差模型 + gnomAD + PoN）+ 可選 <strong>Strelka2 2.9.10</strong>。</td>
+            </tr>
+            <tr>
+              <td><strong>正規化與合併</strong></td>
+              <td>多工具 VCF 未經 <code class="inline">bcftools norm</code> 左對齊直接字串比對，容易漏掉 Indel 交集；合併腳本含多項靜默 Bug。</td>
+              <td>所有 caller 強制通過 <code class="inline">bcftools norm -f ref -m -any</code> 左對齊與拆分多等位基因，再由標準化共識引擎輸出相容 <code class="inline">pymaftools 0.6.0</code> / <code class="inline">vcf2maf</code> 的標準 VCF。</td>
+            </tr>
+            <tr>
+              <td><strong>可移植與自動驗證</strong></td>
+              <td>綁定單機本機路徑與個人 Conda 環境；中斷需手動修改迴圈重跑；無基準測試安全網。</td>
+              <td>全部步驟採用公開容器（Docker / Apptainer），支援 <code class="inline">-resume</code> 斷點續跑與 WSL2 GPU 自動掛載；內建 <code class="inline">-profile test,docker</code> 合成基因體端對端測試。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Section 3: SEQC2 Benchmark -->
+    <section id="benchmark">
+      <div class="section-head">
+        <h2>3. SEQC2 全染色體 5-Caller 實測驗證</h2>
+      </div>
+      <p class="section-note">
+        五家 caller 皆於同一組配對全外顯子 BAM（SEQC2 HCC1395 / HCC1395BL）執行，並統一經 <code class="inline">bcftools norm -f GRCh38.d1.vd1.fa -m -any</code> 正規化後，在 <code class="inline">exome_v6 ∩ SEQC2 High-Confidence</code> 區間內與 863 筆官方真值（825 SNV + 38 Indel）精準比對。
+      </p>
+
+      <div class="filter-bar">
+        <div class="tab-group" role="tablist" aria-label="篩選比較組別">
+          <button class="tab-btn active" role="tab" aria-selected="true" data-filter="all">全部 13 組策略</button>
+          <button class="tab-btn" role="tab" aria-selected="false" data-filter="single">5 家單一 Caller</button>
+          <button class="tab-btn" role="tab" aria-selected="false" data-filter="ensemble">舊版 vs 新版投票</button>
+        </div>
+        <div class="legend-inline" aria-label="圖例">
+          <span class="legend-item"><span class="dot" style="background: var(--modern);"></span>新版單一（DeepSomatic）</span>
+          <span class="legend-item"><span class="dot" style="background: var(--ensemble);"></span>新版組合</span>
+          <span class="legend-item"><span class="dot" style="background: var(--legacy);"></span>舊版投票組合</span>
+          <span class="legend-item"><span class="dot" style="background: #64748b;"></span>傳統單一 Caller</span>
+        </div>
+      </div>
+
+      <div class="charts-grid">
+        <!-- Chart A: Precision vs Recall -->
+        <div class="chart-panel">
+          <h3 class="chart-title">Precision vs Recall（含 Iso-F1 等值曲線）</h3>
+          <p class="chart-sub">越靠右上角代表精準度與召回率同時越高；點擊任一點檢視完整指標</p>
+          <svg id="prChart" class="chart-svg" viewBox="0 0 540 365" role="img" aria-label="Precision 與 Recall 散點圖"></svg>
+          <div id="pointInspector" class="point-inspector" aria-live="polite"></div>
+        </div>
+
+        <!-- Chart B: SNV vs Indel F1 -->
+        <div class="chart-panel">
+          <h3 class="chart-title">SNV F1 vs Indel F1 分項表現</h3>
+          <p class="chart-sub">舊版 MuSE 無法偵測 Indel、VarScan2 Indel 偏弱，導致舊版投票 Indel F1 落後 13.6%</p>
+          <svg id="snvIndelChart" class="chart-svg" viewBox="0 0 490 420" role="img" aria-label="SNV 與 Indel F1 長條對照圖"></svg>
+        </div>
+      </div>
+
+      <!-- Chart C: False Positives + Runtime -->
+      <div class="chart-panel" style="margin-bottom: 1.5rem;">
+        <h3 class="chart-title">全外顯子偽陽性數量（False Positives）對照</h3>
+        <p class="chart-sub">越短越乾淨；超過 180 筆偽陽性的高雜訊策略以斷軸（//）呈現，保留低偽陽性區間的視覺解析度</p>
+        <svg id="fpChart" class="chart-svg" viewBox="0 0 1040 355" role="img" aria-label="各策略偽陽性數量對照圖"></svg>
+      </div>
+
+      <!-- Sortable Full Benchmark Table -->
+      <div class="table-wrap">
+        <table id="benchTable">
+          <thead>
+            <tr>
+              <th>策略 / Caller</th>
+              <th class="num sortable" data-key="total">總呼叫數</th>
+              <th class="num sortable" data-key="tp">TP</th>
+              <th class="num sortable" data-key="fp">FP</th>
+              <th class="num sortable" data-key="precision">Precision</th>
+              <th class="num sortable" data-key="recall">Recall</th>
+              <th class="num sortable active-sort" data-key="f1">F1 ↓</th>
+              <th class="num sortable" data-key="snv_f1">SNV F1</th>
+              <th class="num sortable" data-key="indel_f1">Indel TP (F1)</th>
+              <th class="num sortable" data-key="callable_recall">Callable R (DP≥15)</th>
+            </tr>
+          </thead>
+          <tbody id="benchBody"></tbody>
+        </table>
+      </div>
+
+      <div class="method-box">
+        <strong>基準測試方法透明度說明</strong>
+        <ul>
+          <li><strong>對舊版最有利的實測條件（Best-case Handicap）</strong>：上表中「Legacy ASC ≥2/3」使用的 Mutect2 甚至是<strong>已升級的 GATK 4.6 + LearnReadOrientationModel + gnomAD + PoN</strong>（非舊腳本漏跑 OB-model 的 GATK 4.1.0），VarScan2 亦已補上 <code class="inline">-l target.bed</code> 與 <code class="inline">Somatic.hc</code> 過濾，且全部 VCF 皆經 <code class="inline">bcftools norm</code> 正規化以消除舊版合併 Bug。即便在如此對舊版有利的條件下，DeepSomatic 單跑 F1（0.872）仍顯著勝過舊版投票（0.811）。</li>
+          <li><strong>深度限制拆解（Callable Recall）</strong>：863 筆官方真值中僅 687 筆在腫瘤 BAM 達到 <code class="inline">DP ≥ 15</code>（其中 15 筆為 <code class="inline">DP = 0</code>、64 筆 <code class="inline">DP &lt; 10</code>）。在可偵測深度下，DeepSomatic 單跑與 Modern ≥2/3 召回率皆達 <strong>86.9%（597/687）</strong>。</li>
+          <li><strong>範圍揭露</strong>：原始四工具舊腳本中的 <code class="inline">Pindel</code>（僅 Indel）未納入本次重跑；單機實測耗時為 DeepSomatic GPU（RTX 2060）~11 分鐘、Strelka2 5.6 分鐘、MuSE（8 核）4.8 分鐘、VarScan2（6 平行區塊）4.6 分鐘、Mutect2 21.2 分鐘。</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Section 4: Decision Guide -->
+    <section id="strategy">
+      <div class="section-head">
+        <h2>4. 不同研究情境的建議策略</h2>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 24%;">研究情境</th>
+              <th style="width: 28%;">推薦策略</th>
+              <th style="width: 22%;">SEQC2 實測指標</th>
+              <th style="width: 26%;">選擇理由</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="row-highlight-modern">
+              <td><strong>日常 WES 分析首選（單一工具）</strong></td>
+              <td><code class="inline">DeepSomatic 1.11.0-gpu</code></td>
+              <td style="font-family: var(--mono); font-size: 0.84rem;">F1 0.872 / P 0.977 / 16 FP</td>
+              <td>單跑即達全場最高 F1，SNV 與 Indel 同時領先，GPU 11 分鐘完工、維護成本最低。</td>
+            </tr>
+            <tr class="row-highlight-ensemble">
+              <td><strong>極致低偽陽性（驗證／投稿／驅動基因）</strong></td>
+              <td><code class="inline">Mutect2 ∩ DeepSomatic</code></td>
+              <td style="font-family: var(--mono); font-size: 0.84rem;">P 0.992 / 5 FP / Indel 0.754</td>
+              <td>全外顯子僅 5 筆偽陽性、Indel 0 偽陽性；每項指標皆勝過舊版嚴格投票（9 FP / Indel 0.618）。</td>
+            </tr>
+            <tr>
+              <td><strong>高召回探索（低純度／次選殖分析）</strong></td>
+              <td><code class="inline">DeepSomatic ∪ Mutect2</code> 或 <code class="inline">≥2/3 (DS+M2+Strelka2)</code></td>
+              <td style="font-family: var(--mono); font-size: 0.84rem;">Callable R 0.869 – 0.898</td>
+              <td>捕捉最多真陽性（最高 702 TP / 27 Indel），適合搭配下游人工 IGV 或功能篩選。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Section 5: Quick Start -->
+    <section id="quickstart">
+      <div class="section-head">
+        <h2>5. 可重現執行指令（Quick Start）</h2>
+      </div>
+      <p class="section-note">
+        所有步驟均已容器化，無需手動安裝生資套件。建議先執行內建 200 kb 合成基因體測試確認環境與端對端正確性，再切換至真實配對 WES 樣本表。
+      </p>
+
+      <div class="code-grid">
+        <div class="code-block">
+          <div class="code-head">
+            <span>1. 內建合成基因體端對端驗證（從原始 FASTQ 開始）</span>
+            <button class="copy-btn" data-copy="cmd-test">複製指令</button>
+          </div>
+          <pre id="cmd-test">git clone https://github.com/xu62u4u6/wes-pipeline.git
+cd wes-pipeline
+
+# 產生合成參考序列、腫瘤／正常配對 FASTQ 與真值 VCF
+python3 scripts/generate_synthetic_wes.py --outdir test_data
+
+# 一鍵跑通 fastp → bwa-mem2 → Mutect2 + Strelka2 + DeepSomatic + 計分
+nextflow run main.nf -profile test,docker -w /tmp/wes-work
+
+cat results_test/benchmark/caller_comparison.md</pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-head">
+            <span>2. 真實配對 WES（啟用 DeepSomatic GPU 加速）</span>
+            <button class="copy-btn" data-copy="cmd-prod">複製指令</button>
+          </div>
+          <pre id="cmd-prod">nextflow run main.nf \
+  -profile docker \
+  --start_stage bam_to_vcf \
+  --samplesheet samplesheet.tsv \
+  --ref_fasta /path/to/GRCh38.fa \
+  --target_bed /path/to/targets.bed \
+  --callers mutect2,deepsomatic \
+  --use_gpu true \
+  --deepsomatic_call_args "batch_size=256,writer_threads=2" \
+  --outdir results</pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span>Open WES Somatic Pipeline · SEQC2 HCC1395 All-Chromosome Benchmark Report</span>
+    <a href="https://github.com/xu62u4u6/wes-pipeline" target="_blank" rel="noopener noreferrer">github.com/xu62u4u6/wes-pipeline</a>
+  </footer>
+
+  <script>
+    // Verified SEQC2 HCC1395/BL All-Chr benchmark dataset (863 truth: 825 SNV + 38 Indel, 687 callable DP>=15)
+    const BENCH_DATA = [
+      {
+        id: "ds",
+        name: "DeepSomatic 1.11.0-gpu",
+        short: "DeepSomatic GPU",
+        group: "single",
+        tier: "modern-single",
+        total: 696, tp: 680, fp: 16, fn: 183,
+        precision: 0.9770, recall: 0.7879, f1: 0.8724,
+        snv_tp: 656, snv_f1: 0.8776, indel_tp: 24, indel_fp: 2, indel_f1: 0.7500,
+        callable_tp: 597, callable_recall: 0.8690, runtime: "11.0 min (RTX 2060)",
+        labelDx: 11, labelDy: 4, anchor: "start"
+      },
+      {
+        id: "m2_ds",
+        name: "Mutect2 ∩ DeepSomatic（新版高精準）",
+        short: "M2 ∩ DS",
+        group: "ensemble",
+        tier: "modern-ensemble",
+        total: 633, tp: 628, fp: 5, fn: 235,
+        precision: 0.9921, recall: 0.7277, f1: 0.8396,
+        snv_tp: 605, snv_f1: 0.8432, indel_tp: 23, indel_fp: 0, indel_f1: 0.7541,
+        callable_tp: 561, callable_recall: 0.8166, runtime: "21.2 min (平行)",
+        labelDx: 2, labelDy: -12, anchor: "middle"
+      },
+      {
+        id: "mod_2of3",
+        name: "Modern ≥2/3（DS + M2 + Strelka2）",
+        short: "Modern ≥2/3",
+        group: "ensemble",
+        tier: "modern-ensemble",
+        total: 740, tp: 672, fp: 68, fn: 191,
+        precision: 0.9081, recall: 0.7787, f1: 0.8384,
+        snv_tp: 649, snv_f1: 0.8418, indel_tp: 23, indel_fp: 0, indel_f1: 0.7541,
+        callable_tp: 597, callable_recall: 0.8690, runtime: "21.2 min (平行)",
+        labelDx: 10, labelDy: 4, anchor: "start"
+      },
+      {
+        id: "mod_union",
+        name: "Modern Union（DS ∪ M2）",
+        short: "DS ∪ M2",
+        group: "ensemble",
+        tier: "modern-ensemble",
+        total: 834, tp: 702, fp: 132, fn: 161,
+        precision: 0.8417, recall: 0.8134, f1: 0.8273,
+        snv_tp: 675, snv_f1: 0.8385, indel_tp: 27, indel_fp: 22, indel_f1: 0.6207,
+        callable_tp: 617, callable_recall: 0.8981, runtime: "21.2 min (平行)",
+        labelDx: 10, labelDy: 4, anchor: "start"
+      },
+      {
+        id: "asc_t14",
+        name: "Legacy ASC ≥2/3（M2 + MuSE T1-4 + VS hc）",
+        short: "舊版 ASC ≥2/3",
+        group: "ensemble",
+        tier: "legacy-ensemble",
+        total: 671, tp: 622, fp: 49, fn: 241,
+        precision: 0.9270, recall: 0.7207, f1: 0.8110,
+        snv_tp: 605, snv_f1: 0.8181, indel_tp: 17, indel_fp: 0, indel_f1: 0.6182,
+        callable_tp: 570, callable_recall: 0.8297, runtime: "3 工具串接",
+        labelDx: -10, labelDy: 14, anchor: "end"
+      },
+      {
+        id: "m2_s2",
+        name: "Legacy 2-Caller（Mutect2 ∩ Strelka2）",
+        short: "M2 ∩ Strelka2",
+        group: "ensemble",
+        tier: "legacy-ensemble",
+        total: 682, tp: 625, fp: 57, fn: 238,
+        precision: 0.9164, recall: 0.7242, f1: 0.8091,
+        snv_tp: 603, snv_f1: 0.8121, indel_tp: 22, indel_fp: 0, indel_f1: 0.7333,
+        callable_tp: 561, callable_recall: 0.8166, runtime: "21.2 min",
+        labelDx: -10, labelDy: 18, anchor: "end"
+      },
+      {
+        id: "asc_pass",
+        name: "Legacy ASC ≥2/3（M2 + MuSE PASS + VS hc）",
+        short: "舊版 ASC 嚴格版",
+        group: "ensemble",
+        tier: "legacy-ensemble",
+        total: 595, tp: 586, fp: 9, fn: 277,
+        precision: 0.9849, recall: 0.6790, f1: 0.8038,
+        snv_tp: 569, snv_f1: 0.8111, indel_tp: 17, indel_fp: 0, indel_f1: 0.6182,
+        callable_tp: 534, callable_recall: 0.7773, runtime: "3 工具串接",
+        labelDx: -8, labelDy: -12, anchor: "end"
+      },
+      {
+        id: "m2",
+        name: "Mutect2（GATK 4.6 + OB-model）",
+        short: "Mutect2 4.6",
+        group: "single",
+        tier: "legacy-single",
+        total: 771, tp: 650, fp: 121, fn: 213,
+        precision: 0.8431, recall: 0.7532, f1: 0.7956,
+        snv_tp: 624, snv_f1: 0.8052, indel_tp: 26, indel_fp: 20, indel_f1: 0.6190,
+        callable_tp: 581, callable_recall: 0.8457, runtime: "21.2 min",
+        labelDx: -8, labelDy: 16, anchor: "end"
+      },
+      {
+        id: "muse_pass",
+        name: "MuSE 2.1.2（PASS）",
+        short: "MuSE (PASS)",
+        group: "single",
+        tier: "legacy-single",
+        total: 543, tp: 533, fp: 10, fn: 330,
+        precision: 0.9816, recall: 0.6176, f1: 0.7582,
+        snv_tp: 533, snv_f1: 0.7792, indel_tp: 0, indel_fp: 0, indel_f1: 0.0000,
+        callable_tp: 489, callable_recall: 0.7118, runtime: "4.8 min (8 核)",
+        labelDx: 0, labelDy: 18, anchor: "middle"
+      },
+      {
+        id: "muse_t14",
+        name: "MuSE 2.1.2（PASS + Tier1-4）",
+        short: "MuSE (T1-4)",
+        group: "single",
+        tier: "legacy-single",
+        total: 742, tp: 598, fp: 144, fn: 265,
+        precision: 0.8059, recall: 0.6929, f1: 0.7452,
+        snv_tp: 598, snv_f1: 0.7632, indel_tp: 0, indel_fp: 0, indel_f1: 0.0000,
+        callable_tp: 554, callable_recall: 0.8064, runtime: "4.8 min (8 核)",
+        labelDx: 0, labelDy: 16, anchor: "middle"
+      },
+      {
+        id: "vs_hc",
+        name: "VarScan 2.4.6（Somatic.hc）",
+        short: "VarScan2 hc",
+        group: "single",
+        tier: "legacy-single",
+        total: 670, tp: 551, fp: 119, fn: 312,
+        precision: 0.8224, recall: 0.6385, f1: 0.7189,
+        snv_tp: 534, snv_f1: 0.7381, indel_tp: 17, indel_fp: 31, indel_f1: 0.3953,
+        callable_tp: 506, callable_recall: 0.7365, runtime: "4.6 min (6 區塊)",
+        labelDx: 0, labelDy: 16, anchor: "middle"
+      },
+      {
+        id: "vs_all",
+        name: "VarScan 2.4.6（All Somatic）",
+        short: "VarScan2 All",
+        group: "single",
+        tier: "legacy-single",
+        total: 1032, tp: 595, fp: 437, fn: 268,
+        precision: 0.5766, recall: 0.6895, f1: 0.6280,
+        snv_tp: 577, snv_f1: 0.6671, indel_tp: 18, indel_fp: 109, indel_f1: 0.2182,
+        callable_tp: 547, callable_recall: 0.7962, runtime: "4.6 min (6 區塊)",
+        labelDx: 10, labelDy: 4, anchor: "start"
+      },
+      {
+        id: "s2",
+        name: "Strelka2（2.9.10 --exome）",
+        short: "Strelka2",
+        group: "single",
+        tier: "legacy-single",
+        total: 1613, tp: 670, fp: 943, fn: 193,
+        precision: 0.4154, recall: 0.7764, f1: 0.5412,
+        snv_tp: 646, snv_f1: 0.5379, indel_tp: 24, indel_fp: 12, indel_f1: 0.6486,
+        callable_tp: 594, callable_recall: 0.8646, runtime: "5.6 min",
+        labelDx: 10, labelDy: 4, anchor: "start"
+      }
+    ];
+
+    // Legacy stage defect metadata
+    const LEGACY_STAGES = {
+      trim: {
+        title: "Trimmomatic 0.39（前處理修剪）",
+        defect: false,
+        tag: "可加速步驟",
+        issue: "單機以手動 <code>for i in ...</code> 迴圈逐一指定樣本編號，沒有自動化 QC 報表與斷點續跑。",
+        impact: "新增或重跑單一樣本時需人工修改腳本，且 Java 執行速度較慢。",
+        fix: "改為 <code>fastp 0.23.4</code>，單次掃描同時完成修剪、polyG 偵測與 JSON/HTML QC 報表，由 Nextflow 依 samplesheet 自動平行派工。"
+      },
+      align: {
+        title: "BWA-MEM 0.7.17 + Picard 2.27.4",
+        defect: false,
+        tag: "可加速步驟",
+        issue: "舊版 BWA-MEM 缺乏現代 CPU SIMD 向量化加速，且 Picard 獨立步驟增加額外磁碟讀寫 I/O。",
+        impact: "大型世代（Cohort）前處理耗時長、暫存 BAM 佔用龐大空間。",
+        fix: "升級 <code>bwa-mem2 2.2.1</code>（結果數值等價、速度提升 2–3x）直接管線串接 <code>samtools sort + markdup</code>。"
+      },
+      bqsr: {
+        title: "強制 GATK 4.1.0 BQSR（鹼基品質重校正）",
+        defect: true,
+        tag: "可省去瓶頸",
+        issue: "舊腳本無條件對每個樣本跑 <code>BaseRecalibrator + ApplyBQSR</code>，重寫整顆壓縮 BAM。",
+        impact: "增加大量運算時間與磁碟空間；對現代深度學習（DeepSomatic）與局部組裝 caller 的準確度收益幾乎為零。",
+        fix: "新版預設 <code>--skip_bqsr true</code> 省去無效 I/O；若需與早期 GDC 流程對齊，仍可一鍵切回 <code>--skip_bqsr false</code>。"
+      },
+      env: {
+        title: "4 支獨立 Shell 腳本與本機路徑綁定",
+        defect: true,
+        tag: "可重現性風險",
+        issue: "每支 caller 寫死個人 Conda 環境、伺服器絕對路徑與核心數（如 <code>-n 40</code>），未做容器隔離。",
+        impact: "換一台機器或伺服器升級即無法重現；任一階段中斷需手動比對輸出檔決定重跑範圍。",
+        fix: "全面遷移至 Nextflow DSL2 + 公開容器（Docker / Apptainer），內建 <code>-resume</code> 斷點續跑與參數化資源配置。"
+      },
+      mutect2_old: {
+        title: "Mutect2（GATK 4.1.0 漏跑方向偏差模型）",
+        defect: true,
+        tag: "實測確認缺陷",
+        issue: "舊腳本註解標示 Read Orientation Workflow，但實際指令遺漏 <code>--f1r2-tar-gz</code> 與 <code>LearnReadOrientationModel</code>。",
+        impact: "對 FFPE 樣本與氧化損傷（OxoG, G&gt;T/C&gt;A）缺乏過濾機制，導致假陽性顯著升高。",
+        fix: "升級至 <code>GATK 4.6.1.0</code>，強制啟用 F1R2 蒐集、<code>LearnReadOrientationModel</code>、gnomAD 與 Panel of Normals。"
+      },
+      muse_old: {
+        title: "MuSE（僅支援 SNV 偵測）",
+        defect: true,
+        tag: "能力缺口",
+        issue: "MuSE 演算法僅針對單鹼基替換（SNV）設計，完全不輸出插入／缺失突變（Indel）。",
+        impact: "在本次 SEQC2 實測中 Indel 召回為 <code>0/38</code>，使三工具投票在 Indel 上退化為 Mutect2 ∩ VarScan2，拉低整體 Indel F1 至 <code>0.618</code>。",
+        fix: "以原生同時建模 SNV 與 Indel 的 <code>DeepSomatic 1.11.0</code> 取代，單跑 Indel F1 即達 <code>0.750</code>，與 Mutect2 交集更達 <code>0.754</code>（0 筆 Indel 偽陽性）。"
+      },
+      varscan_old: {
+        title: "VarScan2（mpileup 未限制 target BED）",
+        defect: true,
+        tag: "實測確認缺陷",
+        issue: "舊腳本執行 <code>samtools mpileup -q 1 -B</code> 時未加 <code>-l target.bed</code>，且先落地成龐大的純文字 <code>.pileup</code> 檔。",
+        impact: "單一樣本即可產生數十 GB 暫存檔並拖慢運算；實測即便補上 BED 與 <code>Somatic.hc</code> 過濾，Indel F1 仍僅 <code>0.395</code>（31 筆 Indel 偽陽性）。",
+        fix: "退出主力偵測鏈；新版採 DeepSomatic + Mutect2，兼顧高精準度與高 Indel 表現。"
+      },
+      pindel_old: {
+        title: "Pindel（寫死片段長度與跨樣本複製設定）",
+        defect: true,
+        tag: "維護高風險",
+        issue: "舊腳本硬寫死 <code>insert size = 250</code>，且直接從另一個樣本資料夾複製過濾設定檔執行。",
+        impact: "不同文庫建庫條件下容易漏抓或誤判結構／Indel 變異，且設定來源難以追蹤。",
+        fix: "由 DeepSomatic 與 Mutect2 局部組裝直接涵蓋短中長度 Indel，移除脆弱的手動設定依賴。"
+      },
+      merge_old: {
+        title: "手寫多工具合併腳本（Gen 1）",
+        defect: true,
+        tag: "嚴重科學 Bug",
+        issue: "無 <code>bcftools norm</code> 左對齊；程式碼把 <code>AD &gt;= min_ad</code> 誤寫為 <code>DP &gt;= AD</code>，且跨樣本 <code>groupby.agg('max')</code> 後才算投票數。",
+        impact: "實測放行 <code>AD=1</code> 雜訊、跨樣本假造 2-caller 共識、遇到空 VCF 崩潰，且 <code>POS</code> 字串排序錯誤。",
+        fix: "統一先過 <code>bcftools norm -f -m -any</code>，合併層全面收斂至 <code>pymaftools 0.6.0</code>（6/6 陷阱全數通過）。"
+      },
+      vep_old: {
+        title: "vcf2maf 1.6.21 + VEP Cache 103",
+        defect: true,
+        tag: "資料庫過時",
+        issue: "綁定 2021 年釋出的 VEP 103 基因註解快取，缺少近五年 MANE Select 轉錄本與 ClinVar 更新。",
+        impact: "臨床可行動突變與標準轉錄本對應容易與現行文獻或資料庫出現偏差。",
+        fix: "上游先產出完全相容 <code>vcf2maf</code> 的標準 <code>VCFv4.2</code>（<code>GT:DP:AD:AF</code>），下游獨立掛載新版 VEP 快取容器。"
+      }
+    };
+
+    const TIER_COLORS = {
+      "modern-single": "#0f766e",
+      "modern-ensemble": "#1d4ed8",
+      "legacy-ensemble": "#b45309",
+      "legacy-single": "#64748b"
+    };
+
+    let currentFilter = "all";
+    let currentSort = { key: "f1", dir: "desc" };
+    let selectedPointId = "ds";
+
+    function filteredData() {
+      if (currentFilter === "single") return BENCH_DATA.filter(d => d.group === "single");
+      if (currentFilter === "ensemble") return BENCH_DATA.filter(d => d.group === "ensemble" || d.id === "ds");
+      return [...BENCH_DATA];
+    }
+
+    // 1. Legacy diagram interactivity
+    function renderStageInspector(stageKey) {
+      const s = LEGACY_STAGES[stageKey];
+      if (!s) return;
+      const box = document.getElementById("stageInspector");
+      box.className = "stage-inspector" + (s.defect ? "" : " is-neutral");
+      box.innerHTML = `
+        <div class="stage-inspector-title">
+          <strong>${s.title}</strong>
+          <span class="stage-tag ${s.defect ? "defect" : "neutral"}">${s.tag}</span>
+        </div>
+        <div>
+          <div class="inspect-col-label">舊版實際寫法／問題</div>
+          <p class="inspect-col-body">${s.issue}</p>
+        </div>
+        <div>
+          <div class="inspect-col-label">對結果與維運的影響</div>
+          <p class="inspect-col-body">${s.impact}</p>
+        </div>
+        <div>
+          <div class="inspect-col-label">新版流程解法</div>
+          <p class="inspect-col-body">${s.fix}</p>
+        </div>
+      `;
+      document.querySelectorAll(".pipe-node").forEach(el => {
+        el.classList.toggle("active", el.dataset.stage === stageKey);
+      });
+    }
+
+    document.querySelectorAll(".pipe-node").forEach(node => {
+      node.addEventListener("click", () => renderStageInspector(node.dataset.stage));
+      node.addEventListener("keydown", e => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          renderStageInspector(node.dataset.stage);
+        }
+      });
+    });
+
+    // 2. Render Precision vs Recall scatter plot with iso-F1 curves
+    function renderPRChart() {
+      const svg = document.getElementById("prChart");
+      const data = filteredData();
+      const W = 540, H = 370;
+      const pad = { l: 52, r: 22, t: 28, b: 44 };
+      const xMin = 0.56, xMax = 0.90;
+      const yMin = 0.35, yMax = 1.06;
+
+      const sx = r => pad.l + ((r - xMin) / (xMax - xMin)) * (W - pad.l - pad.r);
+      const sy = p => pad.t + ((yMax - p) / (yMax - yMin)) * (H - pad.t - pad.b);
+
+      let out = "";
+
+      // Grid lines
+      const xTicks = [0.60, 0.65, 0.70, 0.75, 0.80, 0.85];
+      const yTicks = [0.40, 0.50, 0.60, 0.70, 0.80, 0.90, 1.00];
+      xTicks.forEach(t => {
+        const x = sx(t);
+        out += `<line x1="${x}" y1="${pad.t}" x2="${x}" y2="${H - pad.b}" stroke="#f1f5f9" stroke-width="1" />`;
+        out += `<text x="${x}" y="${H - pad.b + 18}" text-anchor="middle" font-size="10.5" fill="#64748b" font-family="var(--mono)">${t.toFixed(2)}</text>`;
+      });
+      yTicks.forEach(t => {
+        const y = sy(t);
+        out += `<line x1="${pad.l}" y1="${y}" x2="${W - pad.r}" y2="${y}" stroke="#f1f5f9" stroke-width="1" />`;
+        out += `<text x="${pad.l - 8}" y="${y + 3.5}" text-anchor="end" font-size="10.5" fill="#64748b" font-family="var(--mono)">${t.toFixed(2)}</text>`;
+      });
+
+      // Iso-F1 dashed contour curves
+      [0.60, 0.70, 0.80, 0.85, 0.90].forEach(f => {
+        let pts = [];
+        for (let r = xMin; r <= xMax; r += 0.005) {
+          const denom = 2 * r - f;
+          if (denom <= 0) continue;
+          const p = (f * r) / denom;
+          if (p >= yMin && p <= 1.01) {
+            pts.push(`${sx(r).toFixed(1)},${sy(p).toFixed(1)}`);
+          }
+        }
+        if (pts.length > 2) {
+          out += `<polyline points="${pts.join(" ")}" fill="none" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="3,3" />`;
+          const last = pts[pts.length - 1].split(",");
+          out += `<text x="${Number(last[0]) - 2}" y="${Number(last[1]) - 4}" text-anchor="end" font-size="9.2" fill="#94a3b8" font-family="var(--mono)">F1=${f.toFixed(2)}</text>`;
+        }
+      });
+
+      // Axes
+      out += `<line x1="${pad.l}" y1="${H - pad.b}" x2="${W - pad.r}" y2="${H - pad.b}" stroke="#94a3b8" stroke-width="1.2" />`;
+      out += `<line x1="${pad.l}" y1="${pad.t}" x2="${pad.l}" y2="${H - pad.b}" stroke="#94a3b8" stroke-width="1.2" />`;
+      out += `<text x="${(pad.l + W - pad.r) / 2}" y="${H - 8}" text-anchor="middle" font-size="11" font-weight="600" fill="#475569">Recall（召回率 / 全體 863 筆真值）</text>`;
+      out += `<text x="15" y="${(pad.t + H - pad.b) / 2}" text-anchor="middle" font-size="11" font-weight="600" fill="#475569" transform="rotate(-90 15 ${(pad.t + H - pad.b) / 2})">Precision（精準度）</text>`;
+
+      // Points
+      const keyLabels = new Set(["ds", "m2_ds", "mod_2of3", "mod_union", "asc_t14", "asc_pass", "m2", "muse_pass", "vs_hc", "s2"]);
+      data.forEach(d => {
+        const cx = sx(d.recall);
+        const cy = sy(d.precision);
+        const color = TIER_COLORS[d.tier];
+        const isSel = d.id === selectedPointId;
+        const r = d.id === "ds" || d.id === "m2_ds" ? 7 : 5.5;
+        const showLabel = currentFilter !== "all" || keyLabels.has(d.id);
+
+        out += `<g class="scatter-point" data-id="${d.id}" tabindex="0" role="button" aria-label="${d.name} F1 ${d.f1.toFixed(3)}">`;
+        if (isSel) {
+          out += `<circle cx="${cx}" cy="${cy}" r="${r + 4.5}" fill="none" stroke="${color}" stroke-width="1.6" opacity="0.45" />`;
+        }
+        out += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${color}" stroke="#ffffff" stroke-width="1.6" />`;
+        if (showLabel) {
+          out += `<text x="${cx + d.labelDx}" y="${cy + d.labelDy}" text-anchor="${d.anchor}" font-size="10.2" font-weight="${isSel || d.id === "ds" ? "700" : "500"}" fill="${d.tier === "legacy-single" ? "#475569" : color}">${d.short}</text>`;
+        }
+        out += `</g>`;
+      });
+
+      svg.innerHTML = out;
+      svg.querySelectorAll(".scatter-point").forEach(el => {
+        el.addEventListener("click", () => {
+          selectedPointId = el.dataset.id;
+          renderPRChart();
+          renderPointInspector();
+        });
+        el.addEventListener("keydown", e => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            selectedPointId = el.dataset.id;
+            renderPRChart();
+            renderPointInspector();
+          }
+        });
+      });
+
+      // Ensure selected point exists in current filter
+      if (!data.some(d => d.id === selectedPointId) && data.length) {
+        selectedPointId = data[0].id;
+      }
+      renderPointInspector();
+    }
+
+    function renderPointInspector() {
+      const d = BENCH_DATA.find(x => x.id === selectedPointId) || BENCH_DATA[0];
+      const el = document.getElementById("pointInspector");
+      el.innerHTML = `
+        <strong>${d.name}</strong>
+        <span>F1 <span class="mono">${d.f1.toFixed(3)}</span></span>
+        <span>P <span class="mono">${d.precision.toFixed(3)}</span></span>
+        <span>R <span class="mono">${d.recall.toFixed(3)}</span></span>
+        <span>TP/FP <span class="mono">${d.tp} / ${d.fp}</span></span>
+        <span>SNV F1 <span class="mono">${d.snv_f1.toFixed(3)}</span></span>
+        <span>Indel <span class="mono">${d.indel_tp}/38 (${d.indel_f1.toFixed(3)})</span></span>
+      `;
+    }
+
+    // 3. Render SNV vs Indel F1 grouped bar chart
+    function renderSnvIndelChart() {
+      const svg = document.getElementById("snvIndelChart");
+      const allKeyOrder = ["ds", "m2_ds", "mod_2of3", "asc_t14", "m2", "s2", "vs_hc", "muse_pass"];
+      const data = currentFilter === "all"
+        ? allKeyOrder.map(id => BENCH_DATA.find(d => d.id === id)).filter(Boolean)
+        : filteredData().slice(0, 9);
+      const W = 490;
+      const rowH = 38;
+      const pad = { l: 138, r: 44, t: 28, b: 28 };
+      const H = pad.t + data.length * rowH + pad.b;
+      svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+
+      const barW = W - pad.l - pad.r;
+      let out = "";
+
+      // Legend at top
+      out += `<rect x="${pad.l}" y="6" width="11" height="9" rx="2" fill="#0f766e" />`;
+      out += `<text x="${pad.l + 16}" y="14" font-size="10.5" fill="#475569">SNV F1（825 筆）</text>`;
+      out += `<rect x="${pad.l + 128}" y="6" width="11" height="9" rx="2" fill="#1d4ed8" />`;
+      out += `<text x="${pad.l + 144}" y="14" font-size="10.5" fill="#475569">Indel F1（38 筆）</text>`;
+
+      // Vertical grid
+      [0, 0.25, 0.50, 0.75, 1.0].forEach(v => {
+        const x = pad.l + v * barW;
+        out += `<line x1="${x}" y1="${pad.t}" x2="${x}" y2="${H - pad.b}" stroke="#f1f5f9" stroke-width="1" />`;
+        out += `<text x="${x}" y="${H - 8}" text-anchor="middle" font-size="10" fill="#64748b" font-family="var(--mono)">${v.toFixed(2)}</text>`;
+      });
+
+      data.forEach((d, idx) => {
+        const y = pad.t + idx * rowH;
+        const isModern = d.tier.startsWith("modern");
+        const snvColor = isModern ? "#0f766e" : "#94a3b8";
+        const indColor = isModern ? "#1d4ed8" : "#d97706";
+
+        out += `<text x="${pad.l - 8}" y="${y + 18}" text-anchor="end" font-size="10.8" font-weight="${d.id === "ds" || d.id === "m2_ds" ? "700" : "500"}" fill="#0f172a">${d.short}</text>`;
+
+        // SNV bar
+        const wSnv = d.snv_f1 * barW;
+        out += `<rect x="${pad.l}" y="${y + 4}" width="${Math.max(wSnv, 1)}" height="11" rx="2" fill="${snvColor}" />`;
+        out += `<text x="${pad.l + wSnv + 5}" y="${y + 13}" font-size="9.8" font-family="var(--mono)" fill="#334155">${d.snv_f1.toFixed(3)}</text>`;
+
+        // Indel bar
+        const wInd = d.indel_f1 * barW;
+        if (d.indel_f1 > 0) {
+          out += `<rect x="${pad.l}" y="${y + 18}" width="${Math.max(wInd, 1)}" height="11" rx="2" fill="${indColor}" />`;
+          out += `<text x="${pad.l + wInd + 5}" y="${y + 27}" font-size="9.8" font-family="var(--mono)" fill="#334155">${d.indel_f1.toFixed(3)}</text>`;
+        } else {
+          out += `<text x="${pad.l + 4}" y="${y + 27}" font-size="9.5" font-family="var(--mono)" fill="#b91c1c">0.000（無 Indel 能力）</text>`;
+        }
+      });
+
+      svg.innerHTML = out;
+    }
+
+    // 4. Render False Positives horizontal bar chart (broken axis above 180 FP)
+    function renderFPChart() {
+      const svg = document.getElementById("fpChart");
+      const data = [...filteredData()].sort((a, b) => a.fp - b.fp);
+      const W = 1040;
+      const rowH = 26;
+      const pad = { l: 255, r: 95, t: 18, b: 30 };
+      const H = pad.t + data.length * rowH + pad.b;
+      svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+
+      const plotW = W - pad.l - pad.r;
+      const breakX = pad.l + plotW * 0.72; // 0..160 maps to 0..72%
+      const mapX = fp => {
+        if (fp <= 160) return pad.l + (fp / 160) * (plotW * 0.72);
+        // 160..1000 compressed into remaining 28% after break
+        return breakX + 24 + ((Math.min(fp, 1000) - 160) / 840) * (plotW * 0.28 - 24);
+      };
+
+      let out = "";
+      [0, 20, 40, 80, 120, 160].forEach(v => {
+        const x = mapX(v);
+        out += `<line x1="${x}" y1="${pad.t}" x2="${x}" y2="${H - pad.b}" stroke="#f1f5f9" stroke-width="1" />`;
+        out += `<text x="${v === 160 ? x - 6 : x}" y="${H - 8}" text-anchor="middle" font-size="10.2" fill="#64748b" font-family="var(--mono)">${v}</text>`;
+      });
+
+      // Break divider
+      const hasOverflow = data.some(d => d.fp > 160);
+      if (hasOverflow) {
+        out += `<rect x="${breakX + 6}" y="${pad.t - 2}" width="14" height="${H - pad.t - pad.b + 4}" fill="#ffffff" />`;
+        out += `<line x1="${breakX + 9}" y1="${pad.t}" x2="${breakX + 9}" y2="${H - pad.b}" stroke="#cbd5e1" stroke-width="1.2" stroke-dasharray="3,3" />`;
+        out += `<line x1="${breakX + 17}" y1="${pad.t}" x2="${breakX + 17}" y2="${H - pad.b}" stroke="#cbd5e1" stroke-width="1.2" stroke-dasharray="3,3" />`;
+        out += `<text x="${breakX + 14}" y="${H - 8}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#94a3b8">//</text>`;
+        [500, 950].forEach(v => {
+          const x = mapX(v);
+          out += `<line x1="${x}" y1="${pad.t}" x2="${x}" y2="${H - pad.b}" stroke="#f1f5f9" stroke-width="1" />`;
+          out += `<text x="${x}" y="${H - 8}" text-anchor="middle" font-size="10.2" fill="#64748b" font-family="var(--mono)">${v}</text>`;
+        });
+      }
+
+      data.forEach((d, idx) => {
+        const y = pad.t + idx * rowH;
+        const xEnd = mapX(d.fp);
+        const w = Math.max(xEnd - pad.l, 3);
+        const color = d.fp <= 20 ? "#0f766e" : d.fp <= 70 ? "#b45309" : "#b91c1c";
+
+        out += `<text x="${pad.l - 10}" y="${y + 16}" text-anchor="end" font-size="11.2" font-weight="${d.id === "ds" || d.id === "m2_ds" ? "700" : "500"}" fill="#0f172a">${d.name}</text>`;
+        out += `<rect x="${pad.l}" y="${y + 4}" width="${w}" height="15" rx="2.5" fill="${color}" opacity="${d.fp > 160 ? 0.78 : 0.9}" />`;
+        if (d.fp > 160) {
+          out += `<line x1="${breakX + 8}" y1="${y + 2}" x2="${breakX + 14}" y2="${y + 21}" stroke="#ffffff" stroke-width="3" />`;
+        }
+        out += `<text x="${pad.l + w + 8}" y="${y + 15.5}" font-size="11" font-weight="650" font-family="var(--mono)" fill="${color}">${d.fp} FP</text>`;
+      });
+
+      svg.innerHTML = out;
+    }
+
+    // 5. Render Sortable Table
+    function renderTable() {
+      const tbody = document.getElementById("benchBody");
+      const data = filteredData().sort((a, b) => {
+        const va = a[currentSort.key], vb = b[currentSort.key];
+        return currentSort.dir === "desc" ? vb - va : va - vb;
+      });
+
+      tbody.innerHTML = data.map(d => {
+        let rowCls = "";
+        if (d.id === "ds") rowCls = "row-highlight-modern";
+        else if (d.id === "m2_ds") rowCls = "row-highlight-ensemble";
+        else if (d.id === "asc_t14") rowCls = "row-highlight-legacy";
+
+        return `
+          <tr class="${rowCls}">
+            <td><strong>${d.name}</strong></td>
+            <td class="num">${d.total}</td>
+            <td class="num">${d.tp}</td>
+            <td class="num" style="color: ${d.fp <= 16 ? "var(--modern)" : d.fp >= 100 ? "var(--danger)" : "inherit"}; font-weight: ${d.fp <= 16 ? "700" : "500"};">${d.fp}</td>
+            <td class="num">${d.precision.toFixed(3)}</td>
+            <td class="num">${d.recall.toFixed(3)}</td>
+            <td class="num" style="font-weight: 700;">${d.f1.toFixed(3)}</td>
+            <td class="num">${d.snv_f1.toFixed(3)}</td>
+            <td class="num">${d.indel_tp}/38 (${d.indel_f1.toFixed(3)})</td>
+            <td class="num">${d.callable_recall.toFixed(3)}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function updateAllCharts() {
+      renderPRChart();
+      renderSnvIndelChart();
+      renderFPChart();
+      renderTable();
+    }
+
+    // Filter tabs
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        currentFilter = btn.dataset.filter;
+        document.querySelectorAll(".tab-btn").forEach(b => {
+          const active = b === btn;
+          b.classList.toggle("active", active);
+          b.setAttribute("aria-selected", active ? "true" : "false");
+        });
+        updateAllCharts();
+      });
+    });
+
+    // Table sorting
+    document.querySelectorAll("th.sortable").forEach(th => {
+      th.addEventListener("click", () => {
+        const key = th.dataset.key;
+        if (currentSort.key === key) {
+          currentSort.dir = currentSort.dir === "desc" ? "asc" : "desc";
+        } else {
+          currentSort.key = key;
+          currentSort.dir = key === "fp" ? "asc" : "desc";
+        }
+        document.querySelectorAll("th.sortable").forEach(h => {
+          h.classList.remove("active-sort");
+          h.textContent = h.textContent.replace(/ [↑↓]$/, "");
+        });
+        th.classList.add("active-sort");
+        th.textContent += currentSort.dir === "desc" ? " ↓" : " ↑";
+        renderTable();
+      });
+    });
+
+    // Copy buttons
+    document.querySelectorAll(".copy-btn").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const target = document.getElementById(btn.dataset.copy);
+        if (!target) return;
+        try {
+          await navigator.clipboard.writeText(target.textContent);
+          const orig = btn.textContent;
+          btn.textContent = "已複製";
+          setTimeout(() => { btn.textContent = orig; }, 1600);
+        } catch {
+          btn.textContent = "複製失敗";
+        }
+      });
+    });
+
+    // Initial render
+    renderStageInspector("mutect2_old");
+    updateAllCharts();
+  </script>
+</body>
+</html>
