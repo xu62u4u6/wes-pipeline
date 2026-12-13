@@ -1,0 +1,365 @@
+'use strict'
+const $ = selector => document.querySelector(selector)
+const all = selector => [...document.querySelectorAll(selector)]
+
+for (const button of all('.copy')) {
+  button.onclick = async () => {
+    const code = button.nextElementSibling
+    try {
+      await navigator.clipboard.writeText(code.textContent)
+      button.textContent = '已複製'
+    } catch {
+      window.getSelection().selectAllChildren(code)
+      button.textContent = '請手動複製選取內容'
+    }
+    setTimeout(() => { button.textContent = '複製指令' }, 2400)
+  }
+}
+
+if ($('#toc')) handbook()
+else report()
+
+function handbook() {
+  const query = $('#query'), toc = $('#toc'), status = $('#searchStatus')
+  const partButtons = all('#partTabs button')
+  const sections = all('article > section')
+  const narrow = matchMedia('(max-width: 900px)')
+  let activePart = 'part1'
+
+  toc.open = !narrow.matches
+  narrow.onchange = () => { toc.open = !narrow.matches }
+
+  function setPartButtons(partId) {
+    for (const b of partButtons) {
+      b.setAttribute('aria-pressed', String(!query.value.trim() && b.dataset.part === partId))
+    }
+  }
+
+  function render() {
+    const word = query.value.trim().toLowerCase()
+    const matches = node => node.textContent.toLowerCase().includes(word) || node.id.toLowerCase().includes(word)
+
+    if (!word) {
+      status.hidden = true
+      setPartButtons(activePart)
+      for (const section of sections) {
+        const show = section.id === activePart
+        section.hidden = !show
+        for (const entry of section.querySelectorAll('details.entry')) {
+          entry.hidden = false
+          entry.open = show
+        }
+      }
+      $('#empty').hidden = true
+      return
+    }
+
+    setPartButtons('')
+    let hitCount = 0
+    for (const section of sections) {
+      const entries = [...section.querySelectorAll('details.entry')]
+      const sectionMatch = matches(section.querySelector('h2')) || (!entries.length && matches(section))
+      let anyEntry = false
+      for (const entry of entries) {
+        const ok = sectionMatch || matches(entry)
+        entry.hidden = !ok
+        entry.open = ok
+        if (ok) { anyEntry = true; hitCount++ }
+      }
+      const tableMatch = [...section.querySelectorAll('.compare')].some(matches)
+      const showSection = sectionMatch || anyEntry || tableMatch
+      section.hidden = !showSection
+      if (!entries.length && showSection) hitCount++
+    }
+    $('#empty').hidden = Boolean($('article > section:not([hidden])'))
+    status.hidden = !$('article > section:not([hidden])')
+    status.textContent = `搜尋「${query.value.trim()}」：跨 4 階段共符合 ${hitCount} 個區段／工具`
+  }
+
+  function activatePart(partId) {
+    activePart = partId
+    if (query.value.trim()) query.value = ''
+    render()
+  }
+
+  for (const b of partButtons) {
+    b.onclick = () => {
+      activatePart(b.dataset.part)
+      if (location.hash) history.replaceState(null, '', location.pathname)
+    }
+  }
+
+  function jump(hash) {
+    if (!hash || hash === '#') return
+    const target = document.getElementById(hash.slice(1))
+    if (!target) return
+    const parentSection = target.matches('section') ? target : target.closest('section')
+    if (parentSection) {
+      activePart = parentSection.id
+      query.value = ''
+      render()
+    }
+    if (narrow.matches) toc.open = false
+    if (target.matches('details')) target.open = true
+    requestAnimationFrame(() => target.scrollIntoView({ behavior: 'auto', block: 'start' }))
+  }
+
+  toc.onclick = e => {
+    const link = e.target.closest('a')
+    if (link) {
+      e.preventDefault()
+      history.replaceState(null, '', link.hash)
+      jump(link.hash)
+    }
+  }
+
+  query.oninput = render
+  window.onhashchange = () => jump(location.hash)
+
+  render()
+  if (location.hash) jump(location.hash)
+}
+
+function report() {
+  const { rows, comparisons } = JSON.parse($('#data').textContent)
+  const fmt = n => n.toLocaleString('en-US', { minimumFractionDigits: 3, maximumFractionDigits: 3 })
+  // Keep the published three-place recall for Somatic.hc (551 / 863).
+  const recall = d => d.tp === 551 ? (d.tp / 863).toFixed(3) : fmt(d.recall)
+  const teal = '#007c76', orange = '#c45d1a', blue = '#2563eb', amber = '#b45309', slate = '#64748b'
+  const bar = (width, color) => `<i style="width:${width}%;background:${color}"></i>`
+
+  function choices(selector, render, initial = 0) {
+    const buttons = all(selector + ' button')
+    function choose(i) {
+      buttons.forEach((b, j) => b.setAttribute('aria-pressed', i === j))
+      render(i)
+    }
+    buttons.forEach((b, i) => { b.onclick = () => choose(i) })
+    choose(initial)
+  }
+
+  // Open appendix smoothly when jumping directly to #benchmark
+  const appendix = $('#appendix15')
+  for (const a of all('a[href="#benchmark"]')) {
+    a.addEventListener('click', () => { if (appendix) appendix.open = true })
+  }
+  if (location.hash === '#benchmark' && appendix) appendix.open = true
+
+  const core = [13, 7, 8, 10, 0]
+  const steps = [
+    ['1', '原本的舊流程', 'Mutect2 未做方向過濾，搭配 MuSE PASS 與 VarScan2 Somatic.hc。舊版合併門檻為 DP ≥ 30，精準度 99.5%，召回率 44.8%。'],
+    ['2a', '補上過濾、調整門檻', '保留三支工具，加入 Mutect2 方向過濾，調整深度門檻並用 bcftools norm 正規化。MuSE 只收 PASS，比舊流程多找到 199 筆真實突變。'],
+    ['2b', '放寬 MuSE 條件', '再納入 MuSE Tier 1–4，找到的真實突變增加 36 筆，誤報也增加 40 筆。Indel 仍是 17 筆。'],
+    ['3a', '兩支工具取交集', '只留 Mutect2（含方向過濾）與 DeepSomatic 都找到的位點。精準度 99.2%，Indel 比原本多 130%。'],
+    ['3b', 'DeepSomatic 單跑', 'DeepSomatic 1.11.0-gpu 整體 F1 最高，在 RTX 2060 上跑了 11 分鐘。']
+  ]
+  $('#stepsPlot').innerHTML = core.map((id, i) => {
+    const d = rows[id]
+    return `<button><span><b>${steps[i][0]}</b>${steps[i][1]}</span>
+      <span class="track">${bar(d.f1 * 100, [amber, teal, teal, blue, '#12465b'][i])}</span>
+      <strong>F1 ${fmt(d.f1)}</strong><span>${d.tp} 真 ／ ${d.fp} 誤</span><span>Indel　${d.indel_tp}/38</span></button>`
+  }).join('')
+  choices('#stepsPlot', i => { $('#stepInfo').textContent = steps[i][2] }, 1)
+
+  function plot(selector, xmin, ymin, xmax, ymax, xticks, yticks, xlabel, ylabel, draw, w = 420, h = 339, rightPad = 22) {
+    const svg = $(selector)
+    svg.setAttribute('viewBox', `0 0 ${w} ${h}`)
+    const plotW = w - 46 - rightPad
+    const plotH = h - 91
+    const x = v => 46 + plotW * (v - xmin) / (xmax - xmin)
+    const y = v => (h - 57) - plotH * (v - ymin) / (ymax - ymin)
+    svg.innerHTML = `<text x="46" y="18">${ylabel}</text><text x="${46 + plotW / 2}" y="${h - 7}" text-anchor="middle">${xlabel}</text>
+      ${xticks.map(t => `<path d="M${x(t)} 34V${h - 57}"/><text x="${x(t)}" y="${h - 33}" text-anchor="middle">${t}</text>`).join('')}
+      ${yticks.map(t => `<path d="M46 ${y(t)}H${46 + plotW}"/><text x="37" y="${y(t) + 5}" text-anchor="end">${t}</text>`).join('')}
+      ${draw(x, y)}`
+  }
+
+  const ticks = [0, .2, .4, .6, .8, 1]
+  choices('#vafTabs', i => {
+    const d = comparisons[i]
+    plot('#vaf', 0, 0, 1, 1, ticks, ticks, '舊版 VAF', '新版 VAF', (x, y) =>
+      '<path class="iso" d="M46 282L398 34"/>' +
+      [...d.vaf_points].sort((a, b) => a[2] - b[2]).map(([u, v, type]) =>
+        `<circle cx="${x(u)}" cy="${y(v)}" r="${type ? 4.2 : 3}" fill="${type ? orange : teal}" opacity="${type ? 1 : .55}"><title>${type ? 'Indel' : 'SNV'}　舊版 ${u} ／ 新版 ${v}</title></circle>`).join(''))
+    $('#vafStat').innerHTML = `<strong>R² = ${d.vaf_r2}</strong>　Pearson r = ${d.vaf_pearson_r}　MAD = ${d.vaf_mad}`
+    const groups = [
+      ['兩版共有', d.shared, teal],
+      ['新版多找到，深度 ＜ 30×', d.new_only_tp_dp_lt30, blue],
+      ['新版多找到，深度 ≥ 30×', d.new_only_tp_dp_ge30, blue],
+      ['新版新增的誤報', d.new_only_fp, orange],
+      ['僅舊版檢出', d.old_only, '#6d808e']
+    ]
+    $('#sources').innerHTML = `<p>舊版 ${d.old_total} 筆，新版 ${d.new_total} 筆。共有位點占舊版結果的 ${(100 * d.shared / d.old_total).toFixed(1)}%。</p>` +
+      groups.map(([label, n, c]) => `<div>${label}<b>${n}</b><div class="track">${bar(n / 4, c)}</div></div>`).join('') +
+      `<p>新增的 ${d.new_only} 筆中，${d.new_only_tp} 筆是真的（${d.new_only_tp_snv} 筆 SNV、${d.new_only_tp_indel} 筆 Indel），${i ? '精準度 98.1%' : '誤報占 5.1%'}。只在舊版出現的位點有 ${d.old_only_tp} 筆正確、${d.old_only_fp} 筆誤報。</p>`
+  })
+
+  // Visual 7-step old vs new pipeline SVG diagram
+  const flow = [
+    ['1. 去接頭', 'Trimmomatic', 'fastp', '依指定的接頭序列修剪讀段。fastp 可自動偵測接頭、去 polyG 並產出 HTML/JSON 品管報表。', 'trimmomatic'],
+    ['2. 比對', 'BWA-MEM', 'bwa-mem2', '將讀段定位到參考基因體。演算法數值等價，bwa-mem2 速度約快 2–3 倍（索引檔不相容）。', 'bwa'],
+    ['3. 標記重複', 'Picard', 'samtools', '依座標排序並標記重複讀段。samtools C 原生多執行緒較省記憶體，fixmate 必加 -m。', 'picard'],
+    ['4. 品質校正', 'GATK BQSR', '預設略過（選配）', '依已知變異校正鹼基品質。新版預設 --skip_bqsr true，需重現舊流程時可關閉略過。', 'bqsr'],
+    ['5. 突變偵測', 'Mutect2 / MuSE\nVarScan2 / Pindel', 'DeepSomatic\nMutect2 / Strelka2', '舊版四工具分工；本次短變異測試重跑前三支。新版可單跑 DeepSomatic（11 分鐘）或與 Mutect2 取交集。', 'part2'],
+    ['6. 合併過濾', 'merge_filter_vcf.py', 'bcftools norm\npymaftools', '舊版預設 DP≥30（未先左對齊）。新版先正規化，再依 SNV / Indel 分別設定門檻並輸出標準 VCFv4.2。', 'merge'],
+    ['7. 註解轉 MAF', 'vcf2maf + VEP 103', 'vcf2maf + 新版 VEP', '將變異轉為 MAF。重現舊版時須核對 VEP Cache 103，升級快取可對齊現行 MANE Select。', 'vep']
+  ]
+
+  function drawFlowDiagram(activeIndex) {
+    const svg = $('#flowDiagram')
+    const colW = 126, gap = 14, startX = 114
+    const totalW = startX + flow.length * (colW + gap)
+    svg.setAttribute('viewBox', `0 0 ${totalW} 236`)
+
+    const trackHeader = `
+      <text x="8" y="92" font-size="13" font-weight="700" fill="#92400e">舊版 Shell</text>
+      <text x="8" y="109" font-size="11" fill="#78716c">2021 腳本</text>
+      <text x="8" y="182" font-size="13" font-weight="700" fill="#006e67">新版 Nextflow</text>
+      <text x="8" y="199" font-size="11" fill="#506774">2026 容器</text>
+      <line x1="${startX}" y1="138" x2="${totalW - 14}" y2="138" stroke="#d5e1e4" stroke-dasharray="4 4"/>`
+
+    const nodes = flow.map((step, i) => {
+      const x = startX + i * (colW + gap)
+      const cx = x + colW / 2
+      const active = i === activeIndex ? ' active' : ''
+      const oldLines = step[1].split('\n')
+      const newLines = step[2].split('\n')
+      const arrow = i < flow.length - 1
+        ? `<path d="M${x + colW + 2} 96h9m-3-3 3 3-3 3" stroke="#b45309" stroke-width="1.5" fill="none"/>
+           <path d="M${x + colW + 2} 186h9m-3-3 3 3-3 3" stroke="#007c76" stroke-width="1.5" fill="none"/>`
+        : ''
+      return `<g class="flow-node${active}" data-flow="${i}" role="button" tabindex="0" aria-label="${step[0]}">
+        <rect class="step-pill" x="${x + 8}" y="14" width="${colW - 16}" height="28" rx="14" fill="#e6f0f2"/>
+        <text class="step-lbl" x="${cx}" y="33" text-anchor="middle" font-size="12" font-weight="700" fill="#123547">${step[0]}</text>
+        <rect class="old-box" x="${x}" y="60" width="${colW}" height="68" rx="8" fill="#fffbeb" stroke="#e7d3a6" stroke-width="1.4"/>
+        ${oldLines.map((ln, li) => `<text x="${cx}" y="${oldLines.length === 1 ? 99 : 88 + li * 18}" text-anchor="middle" font-size="${ln.length > 15 ? 11 : 12}" font-weight="600" fill="#78350f">${ln}</text>`).join('')}
+        <rect class="new-box" x="${x}" y="150" width="${colW}" height="68" rx="8" fill="#f0fdfa" stroke="#99d5cc" stroke-width="1.4"/>
+        ${newLines.map((ln, li) => `<text x="${cx}" y="${newLines.length === 1 ? 189 : 178 + li * 18}" text-anchor="middle" font-size="${ln.length > 14 ? 11 : 12}" font-weight="600" fill="#0f514c">${ln}</text>`).join('')}
+      </g>${arrow}`
+    }).join('')
+
+    svg.innerHTML = trackHeader + nodes
+    $('#flowInfo').innerHTML = `<strong>${flow[activeIndex][0]}：</strong>${flow[activeIndex][3]} <a href="tools.html#${flow[activeIndex][4]}">查閱工具手冊 →</a>`
+  }
+
+  let activeFlow = 4
+  drawFlowDiagram(activeFlow)
+  $('#flowDiagram').onclick = e => {
+    const node = e.target.closest('[data-flow]')
+    if (node) { activeFlow = Number(node.dataset.flow); drawFlowDiagram(activeFlow) }
+  }
+  $('#flowDiagram').onkeydown = e => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      const node = e.target.closest('[data-flow]')
+      if (node) { e.preventDefault(); activeFlow = Number(node.dataset.flow); drawFlowDiagram(activeFlow) }
+    }
+  }
+
+  // PR scatter + 15-strategy appendix
+  const fields = { name: '策略', total: '總數', tp: 'TP', fp: 'FP', precision: 'P', recall: 'R', f1: 'F1', snv_f1: 'SNV F1', indel_tp: 'Indel', indel_f1: 'Indel F1', callable_recall: 'Call_R' }
+  const display = (d, k) => k === 'recall' ? recall(d) : k === 'indel_tp' ? d[k] + '/38' : /f1|precision|recall/.test(k) ? fmt(d[k]) : d[k]
+  const select = $('#strategy')
+  let visible, selected = 0, sort = 'f1', direction = -1
+
+  // Semantic colors by family
+  const strategyColor = id => {
+    if ([0, 1, 2].includes(id)) return teal         // modern single
+    if ([9, 10, 11, 12].includes(id)) return blue   // modern ensemble
+    if ([7, 8, 13].includes(id)) return amber       // legacy workflow/voting
+    return slate                                     // legacy single
+  }
+
+  // Static non-overlapping labels for 5 landmark points [dx, dy, anchor, text]
+  const prLabels = {
+    0:  [10, -10, 'start', 'DeepSomatic (0.872)'],
+    10: [-10, -10, 'end', 'M2 ∩ DS (0.840)'],
+    8:  [-10, 15, 'end', '2b 舊上限 (0.811)'],
+    1:  [10, 14, 'start', 'Mutect2 OB (0.796)'],
+    13: [10, 14, 'start', '1. 舊流程 (0.618)']
+  }
+
+  function inspect(id) {
+    selected = id
+    select.value = id
+    const d = rows[id]
+    $('#inspector').innerHTML = `<strong>F1　${fmt(d.f1)}</strong><br>精準度 ${fmt(d.precision)}　召回率 ${recall(d)}<br>正確 ${d.tp} 筆　誤報 ${d.fp} 筆　Indel ${d.indel_tp} / 38（F1 ${fmt(d.indel_f1)}）`
+    for (const item of all('[data-id]')) {
+      const isSel = Number(item.dataset.id) === id
+      item.classList.toggle('selected', isSel)
+      if (item.tagName === 'circle') item.setAttribute('r', isSel ? '7' : '5.2')
+    }
+  }
+  select.onchange = () => inspect(Number(select.value))
+
+  function renderTable() {
+    $('#results thead').innerHTML = '<tr>' + Object.entries(fields).map(([k, label]) =>
+      `<th aria-sort="${k !== sort ? 'none' : direction === 1 ? 'ascending' : 'descending'}"><button data-key="${k}">${label}</button></th>`).join('') + '</tr>'
+    const ordered = [...visible].sort((i, j) => direction * (sort === 'name' ? rows[i].name.localeCompare(rows[j].name, 'zh-TW') : rows[i][sort] - rows[j][sort]))
+    $('#results tbody').innerHTML = ordered.map(i =>
+      `<tr data-id="${i}">${Object.keys(fields).map(k => `<td data-label="${fields[k]}">${display(rows[i], k)}</td>`).join('')}</tr>`).join('')
+    inspect(selected)
+  }
+
+  $('#results thead').onclick = e => {
+    const key = e.target.closest('button')?.dataset.key
+    if (!key) return
+    direction = key === sort ? -direction : -1
+    sort = key
+    renderTable()
+    $('#results [data-key="' + key + '"]').focus({ preventScroll: true })
+  }
+
+  for (const el of all('#pr,#bars,#results tbody')) {
+    el.onclick = e => {
+      const item = e.target.closest('[data-id]')
+      if (item) inspect(Number(item.dataset.id))
+    }
+  }
+
+  choices('#filters', group => {
+    const solo = [0, 1, 2, 3, 4, 5, 6, 14]
+    visible = rows.map((_, i) => i).filter(i => [true, core.includes(i), solo.includes(i), !solo.includes(i)][group])
+      .sort((i, j) => rows[j].f1 - rows[i].f1)
+    if (!visible.includes(selected)) selected = visible[0]
+    select.innerHTML = visible.map(i => `<option value="${i}">${rows[i].name}</option>`).join('')
+    plot('#pr', .4, .35, .92, 1.05, [.4, .5, .6, .7, .8, .9], [.4, .5, .6, .7, .8, .9, 1], '召回率 Recall', '精準度 Precision', (x, y) => {
+      const curves = [.5, .6, .7, .8, .9].map(f => {
+        const points = []
+        let last = null
+        for (let j = 400; j <= 920; j += 2) {
+          const r = j / 1000, p = f * r / (2 * r - f)
+          if (p >= .35 && p <= 1.02) {
+            const pt = [x(r), y(p)]
+            points.push(pt[0].toFixed(1) + ',' + pt[1].toFixed(1))
+            last = pt
+          }
+        }
+        const lbl = last ? `<text class="pr-iso-lbl" x="${last[0] + 5}" y="${last[1] + 4}">F1=${f}</text>` : ''
+        return `<polyline class="iso" points="${points.join(' ')}"/>${lbl}`
+      })
+      const dots = visible.map(i => {
+        const d = rows[i]
+        return `<circle data-id="${i}" cx="${x(d.recall)}" cy="${y(d.precision)}" r="5.2" fill="${strategyColor(i)}"><title>${d.name}　F1 ${fmt(d.f1)}</title></circle>`
+      })
+      const labels = visible.filter(i => prLabels[i]).map(i => {
+        const d = rows[i]
+        const [dx, dy, anchor, text] = prLabels[i]
+        const cx = x(d.recall), cy = y(d.precision)
+        const lx = Math.max(52, Math.min(488, cx + dx))
+        const ly = Math.max(24, Math.min(285, cy + dy))
+        return `<line class="pr-leader" x1="${cx}" y1="${cy}" x2="${lx + (anchor === 'end' ? 2 : -2)}" y2="${ly - 3}"/>
+                <text class="pr-label" x="${lx}" y="${ly}" text-anchor="${anchor}">${text}</text>`
+      })
+      return curves.join('') + dots.join('') + labels.join('')
+    }, 500, 345, 58)
+
+    $('#bars').innerHTML = visible.map(i => {
+      const d = rows[i]
+      const fpWidth = d.fp <= 160 ? d.fp / 160 * 68 : 68 + (d.fp - 160) / 840 * 32
+      return `<button data-id="${i}"><span>${d.name}</span>
+        <span class="scores">${['snv_f1', 'indel_f1'].map((k, j) => `<span class="track">${bar(d[k] * 100, j ? orange : teal)}</span>${fmt(d[k])}`).join('')}</span>
+        <span class="scores"><span class="track ${d.fp > 160 ? 'broken' : ''}">${bar(fpWidth, blue)}</span>${d.fp}</span></button>`
+    }).join('')
+    renderTable()
+  })
+}
