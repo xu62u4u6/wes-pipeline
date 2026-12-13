@@ -1,0 +1,1156 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WES Pipeline 工具參數、資料來源與實戰雷點手冊</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface: #f8fafc;
+      --surface-alt: #f1f5f9;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --ink: #0f172a;
+      --ink-muted: #475569;
+      --ink-faint: #64748b;
+
+      --modern: #0f766e;
+      --modern-bg: #f0fdfa;
+      --modern-border: #99f6e4;
+
+      --ensemble: #1d4ed8;
+      --ensemble-bg: #eff6ff;
+      --ensemble-border: #bfdbfe;
+
+      --legacy: #b45309;
+      --legacy-bg: #fffbeb;
+      --legacy-border: #fde68a;
+
+      --danger: #b91c1c;
+      --danger-bg: #fef2f2;
+      --danger-border: #fecaca;
+
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: "Inter", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    html {
+      scroll-behavior: smooth;
+      color: var(--ink);
+      background: var(--bg);
+      font-family: var(--sans);
+      font-size: 15px;
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { transition: none !important; animation: none !important; }
+    }
+
+    body { margin: 0; }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-inner {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 0.72rem 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      font-weight: 700;
+      font-size: 0.98rem;
+      color: var(--ink);
+      text-decoration: none;
+    }
+
+    .brand-mark { width: 22px; height: 22px; color: var(--modern); flex-shrink: 0; }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 1.15rem;
+      flex-wrap: wrap;
+      font-size: 0.87rem;
+    }
+
+    .nav-links a { color: var(--ink-muted); text-decoration: none; font-weight: 500; }
+    .nav-links a:hover, .nav-links a:focus-visible { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+    .nav-links a.current { color: var(--modern); font-weight: 700; }
+
+    .nav-repo {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.3rem 0.68rem;
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      color: var(--ink) !important;
+      background: var(--surface);
+      font-size: 0.83rem;
+    }
+    .nav-repo:hover { background: var(--surface-alt); text-decoration: none !important; }
+
+    /* Two-column docs shell */
+    .layout {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 1.8rem 1.5rem 4.5rem;
+      display: grid;
+      grid-template-columns: 230px minmax(0, 1fr);
+      gap: 2.25rem;
+      align-items: start;
+    }
+
+    .sidebar {
+      position: sticky;
+      top: 4.5rem;
+      border-right: 1px solid var(--border);
+      padding-right: 1.15rem;
+      font-size: 0.86rem;
+    }
+
+    .side-group { margin-bottom: 1.15rem; }
+    .side-group-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--ink-faint);
+      margin: 0 0 0.4rem;
+    }
+
+    .side-list { list-style: none; margin: 0; padding: 0; }
+    .side-list li { margin-bottom: 0.25rem; }
+    .side-list a {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.4rem;
+      padding: 0.28rem 0.5rem;
+      border-radius: 5px;
+      color: var(--ink-muted);
+      text-decoration: none;
+    }
+    .side-list a:hover { background: var(--surface-alt); color: var(--ink); }
+
+    .role-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .role-modern { background: var(--modern); }
+    .role-legacy { background: var(--legacy); }
+    .role-data { background: var(--ensemble); }
+
+    /* Content header */
+    .doc-header {
+      padding-bottom: 1.4rem;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 1.6rem;
+    }
+
+    .doc-header h1 {
+      margin: 0 0 0.55rem;
+      font-size: clamp(1.5rem, 2.8vw, 2.05rem);
+      line-height: 1.24;
+      letter-spacing: -0.02em;
+      font-weight: 750;
+    }
+
+    .doc-lead {
+      margin: 0 0 1rem;
+      color: var(--ink-muted);
+      max-width: 78ch;
+    }
+
+    .filter-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.85rem;
+      flex-wrap: wrap;
+    }
+
+    .tab-group {
+      display: inline-flex;
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      overflow: hidden;
+      background: var(--surface);
+    }
+    .tab-btn {
+      appearance: none;
+      border: none;
+      border-right: 1px solid var(--border-strong);
+      background: transparent;
+      color: var(--ink-muted);
+      padding: 0.4rem 0.8rem;
+      font-family: var(--sans);
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn:last-child { border-right: none; }
+    .tab-btn:hover { background: var(--surface-alt); color: var(--ink); }
+    .tab-btn.active { background: var(--ink); color: #ffffff; }
+
+    .search-input {
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      padding: 0.42rem 0.75rem;
+      font-family: var(--sans);
+      font-size: 0.86rem;
+      width: 265px;
+      max-width: 100%;
+      color: var(--ink);
+      background: #ffffff;
+    }
+    .search-input:focus { outline: 2px solid var(--modern); outline-offset: -1px; }
+
+    /* Tool entry */
+    .tool-section {
+      padding: 2rem 0;
+      border-bottom: 1px solid var(--border);
+      scroll-margin-top: 4.5rem;
+    }
+    .tool-section:last-of-type { border-bottom: none; }
+    .tool-section.hidden { display: none; }
+
+    .tool-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.55rem;
+    }
+
+    .tool-head h2 {
+      margin: 0;
+      font-size: 1.3rem;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+    }
+
+    .tool-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem 1rem;
+      font-size: 0.82rem;
+      color: var(--ink-faint);
+      margin-bottom: 0.9rem;
+      font-family: var(--mono);
+    }
+
+    .status-pill {
+      font-family: var(--sans);
+      font-size: 0.77rem;
+      font-weight: 650;
+      padding: 0.14rem 0.52rem;
+      border-radius: 4px;
+    }
+    .pill-modern { background: var(--modern-bg); color: var(--modern); border: 1px solid var(--modern-border); }
+    .pill-legacy { background: var(--legacy-bg); color: var(--legacy); border: 1px solid var(--legacy-border); }
+    .pill-data { background: var(--ensemble-bg); color: var(--ensemble); border: 1px solid var(--ensemble-border); }
+
+    .tool-summary {
+      margin: 0 0 1.15rem;
+      color: var(--ink-muted);
+    }
+    .tool-summary strong { color: var(--ink); }
+
+    h3 {
+      margin: 1.25rem 0 0.55rem;
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    /* Tables */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #ffffff;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.87rem;
+      text-align: left;
+    }
+
+    thead th {
+      background: var(--surface);
+      color: var(--ink-muted);
+      font-weight: 650;
+      padding: 0.62rem 0.8rem;
+      border-bottom: 1px solid var(--border-strong);
+      white-space: nowrap;
+    }
+
+    tbody td {
+      padding: 0.6rem 0.8rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    tbody tr:last-child td { border-bottom: none; }
+
+    code.inline, td code {
+      font-family: var(--mono);
+      font-size: 0.84em;
+      background: var(--surface-alt);
+      padding: 0.08rem 0.3rem;
+      border-radius: 3px;
+      color: var(--ink);
+    }
+    td:first-child code { white-space: nowrap; }
+    main { min-width: 0; }
+
+    /* Info / Source strip */
+    .source-box {
+      padding: 0.78rem 1rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.88rem;
+      color: var(--ink-muted);
+    }
+    .source-box strong { color: var(--ink); }
+    .source-box ul { margin: 0.3rem 0 0; padding-left: 1.2rem; }
+    .source-box li { margin-bottom: 0.25rem; }
+    .source-box li:last-child { margin-bottom: 0; }
+
+    /* Pitfalls box */
+    .pitfall-box {
+      padding: 0.82rem 1rem;
+      background: var(--danger-bg);
+      border: 1px solid var(--danger-border);
+      border-left: 3px solid var(--danger);
+      border-radius: 6px;
+      font-size: 0.88rem;
+      color: var(--ink);
+    }
+    .pitfall-box ul { margin: 0.3rem 0 0; padding-left: 1.2rem; }
+    .pitfall-box li { margin-bottom: 0.35rem; }
+    .pitfall-box li:last-child { margin-bottom: 0; }
+
+    /* Code blocks */
+    .code-block {
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      overflow: hidden;
+      background: #0f172a;
+      color: #e2e8f0;
+    }
+
+    .code-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.45rem 0.85rem;
+      background: #1e293b;
+      border-bottom: 1px solid #334155;
+      font-size: 0.8rem;
+      color: #cbd5e1;
+      font-weight: 600;
+    }
+
+    .copy-btn {
+      appearance: none;
+      border: 1px solid #475569;
+      background: transparent;
+      color: #e2e8f0;
+      border-radius: 4px;
+      padding: 0.14rem 0.5rem;
+      font-size: 0.76rem;
+      font-family: var(--sans);
+      cursor: pointer;
+    }
+    .copy-btn:hover { background: #334155; }
+
+    .code-block pre {
+      margin: 0;
+      padding: 0.8rem 0.95rem;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 0.79rem;
+      line-height: 1.52;
+    }
+
+    .empty-state {
+      display: none;
+      padding: 2rem;
+      text-align: center;
+      color: var(--ink-faint);
+      border: 1px dashed var(--border-strong);
+      border-radius: 8px;
+      margin-top: 1.5rem;
+    }
+
+    footer {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 1.4rem 1.5rem 2.4rem;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      font-size: 0.83rem;
+      color: var(--ink-faint);
+    }
+    footer a { color: var(--ink-muted); text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+      .sidebar {
+        position: static;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+        padding-right: 0;
+        padding-bottom: 1rem;
+      }
+      .side-list { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+      .side-list li { margin: 0; }
+      .side-list a { border: 1px solid var(--border); background: var(--surface); font-size: 0.81rem; }
+    }
+
+    @media (max-width: 600px) {
+      .topbar-inner { padding: 0.65rem 1rem; }
+      .layout { padding: 1.25rem 1rem 3rem; }
+      .search-input { width: 100%; }
+      .tab-btn { padding: 0.36rem 0.58rem; font-size: 0.79rem; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="index.html">
+        <svg class="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M4 6c4 0 4 12 8 12s4-12 8-12" />
+          <path d="M4 18c4 0 4-12 8-12s4 12 8 12" opacity="0.45" />
+          <line x1="7" y1="9" x2="7" y2="15" />
+          <line x1="12" y1="6" x2="12" y2="18" />
+          <line x1="17" y1="9" x2="17" y2="15" />
+        </svg>
+        <span>Open WES Somatic Pipeline</span>
+      </a>
+      <nav class="nav-links" aria-label="主導覽">
+        <a href="index.html">三段消融與 SEQC2 實測</a>
+        <a href="tools.html" class="current" aria-current="page">工具參數與雷點手冊</a>
+        <a href="#datasources">參考資料與 Truth Set</a>
+        <a class="nav-repo" href="https://github.com/xu62u4u6/wes-pipeline" target="_blank" rel="noopener noreferrer">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 2C6.48 2 2 6.58 2 12.26c0 4.54 2.87 8.39 6.84 9.75.5.09.68-.22.68-.49 0-.24-.01-.88-.01-1.73-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.89 1.56 2.34 1.11 2.91.85.09-.66.35-1.11.63-1.37-2.22-.26-4.56-1.14-4.56-5.07 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05A9.38 9.38 0 0 1 12 6.84c.85 0 1.71.12 2.51.35 1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.94-2.34 4.81-4.57 5.06.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.59.69.49A10.27 10.27 0 0 0 22 12.26C22 6.58 17.52 2 12 2Z"/>
+          </svg>
+          GitHub
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar" aria-label="工具目錄">
+      <div class="side-group">
+        <div class="side-group-title">前處理與比對</div>
+        <ul class="side-list">
+          <li><a href="#fastp"><span>fastp</span><span class="role-dot role-modern"></span></a></li>
+          <li><a href="#bwa-mem2"><span>bwa-mem2</span><span class="role-dot role-modern"></span></a></li>
+          <li><a href="#samtools-bqsr"><span>samtools &amp; BQSR</span><span class="role-dot role-modern"></span></a></li>
+        </ul>
+      </div>
+      <div class="side-group">
+        <div class="side-group-title">體細胞變異偵測</div>
+        <ul class="side-list">
+          <li><a href="#deepsomatic"><span>DeepSomatic 1.11</span><span class="role-dot role-modern"></span></a></li>
+          <li><a href="#mutect2"><span>GATK 4.6 Mutect2</span><span class="role-dot role-modern"></span></a></li>
+          <li><a href="#strelka2"><span>Strelka2 2.9.10</span><span class="role-dot role-modern"></span></a></li>
+          <li><a href="#muse"><span>MuSE 2.1.2</span><span class="role-dot role-legacy"></span></a></li>
+          <li><a href="#varscan2"><span>VarScan 2.4.6</span><span class="role-dot role-legacy"></span></a></li>
+        </ul>
+      </div>
+      <div class="side-group">
+        <div class="side-group-title">正規化與合併</div>
+        <ul class="side-list">
+          <li><a href="#bcftools"><span>bcftools norm</span><span class="role-dot role-modern"></span></a></li>
+          <li><a href="#pymaftools"><span>pymaftools VCF</span><span class="role-dot role-modern"></span></a></li>
+        </ul>
+      </div>
+      <div class="side-group">
+        <div class="side-group-title">資料與基準</div>
+        <ul class="side-list">
+          <li><a href="#datasources"><span>參考檔與 Truth Set</span><span class="role-dot role-data"></span></a></li>
+        </ul>
+      </div>
+    </aside>
+
+    <main>
+      <div class="doc-header">
+        <h1>WES Pipeline 工具參數、資料來源與實戰雷點手冊</h1>
+        <p class="doc-lead">
+          逐一拆解本流程所有新版工具與舊版對照工具：每個關鍵參數的實際意義、輸入與參考資料來源、單獨執行／Nextflow 呼叫方式，以及實跑過程中踩過的真實地雷。
+        </p>
+        <div class="filter-controls">
+          <div class="tab-group" role="tablist" aria-label="依階段篩選工具">
+            <button class="tab-btn active" data-cat="all">全部（11 節）</button>
+            <button class="tab-btn" data-cat="prep">前處理</button>
+            <button class="tab-btn" data-cat="caller">Caller</button>
+            <button class="tab-btn" data-cat="merge">正規化與合併</button>
+            <button class="tab-btn" data-cat="data">資料來源</button>
+          </div>
+          <input id="searchBox" class="search-input" type="search" placeholder="搜尋參數或雷點（如 OB-model）" aria-label="搜尋工具參數與雷點" />
+        </div>
+      </div>
+
+      <!-- 1. fastp -->
+      <section id="fastp" class="tool-section" data-cat="prep">
+        <div class="tool-head">
+          <h2>fastp 0.23.4 — 原始定序品管與修剪</h2>
+          <span class="status-pill pill-modern">新版主力</span>
+        </div>
+        <div class="tool-meta">
+          <span>Container: quay.io/biocontainers/fastp:0.23.4--hadf994f_3</span>
+          <span>取代：Trimmomatic 0.39</span>
+        </div>
+        <p class="tool-summary">
+          單次掃描同時完成接頭自動偵測（adapter trimming）、低品質尾端裁切、NovaSeq/NextSeq 雙色化學常見的 polyG 尾巴移除，並直接產出 HTML / JSON 品管報告。
+        </p>
+
+        <h3>關鍵參數說明</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>參數</th><th>本流程設定</th><th>意義與為什麼這樣設</th></tr></thead>
+            <tbody>
+              <tr><td><code>-i</code> / <code>-I</code></td><td>R1 / R2 原始 <code>.fastq.gz</code></td><td>成對定序（Paired-End）輸入檔，支援直接讀 gzip 壓縮檔。</td></tr>
+              <tr><td><code>-o</code> / <code>-O</code></td><td>修剪後 R1 / R2 <code>.fastq.gz</code></td><td>輸出乾淨成對序列，供 <code>bwa-mem2</code> 比對。</td></tr>
+              <tr><td><code>--detect_adapter_for_pe</code></td><td>啟用</td><td>利用 R1/R2 重疊區自動反推接頭序列，不需像 Trimmomatic 手動指定 <code>TruSeq3-PE-2.fa</code> 路徑。</td></tr>
+              <tr><td><code>--thread</code></td><td><code>task.cpus</code></td><td>多執行緒加速（預設 3–16 執行緒即飽和磁碟 I/O）。</td></tr>
+              <tr><td><code>--html</code> / <code>--json</code></td><td>樣本 QC 報表</td><td>記錄修剪前後 Q30 比例、GC 分布與接頭殘留，可直接餵給 MultiQC。</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>資料來源與輸入需求</h3>
+        <div class="source-box">
+          <strong>輸入</strong>：配對 Tumor 與 Normal 原始 <code>R1/R2 .fastq.gz</code>（不需外部參考檔或接頭 FASTA）。
+        </div>
+
+        <h3>怎麼用（單獨 Docker 範例）</h3>
+        <div class="code-block">
+          <div class="code-head"><span>fastp 單樣本修剪</span><button class="copy-btn" data-copy="c-fastp">複製</button></div>
+          <pre id="c-fastp">docker run --rm -v "$PWD":/work -w /work quay.io/biocontainers/fastp:0.23.4--hadf994f_3 \
+  fastp -i SAMPLE_R1.fastq.gz -I SAMPLE_R2.fastq.gz \
+        -o SAMPLE_R1.trimmed.fastq.gz -O SAMPLE_R2.trimmed.fastq.gz \
+        --detect_adapter_for_pe --thread 8 \
+        --html SAMPLE.fastp.html --json SAMPLE.fastp.json</pre>
+        </div>
+
+        <h3>實戰雷點</h3>
+        <div class="pitfall-box">
+          <ul>
+            <li><strong>勿套過嚴長度過濾</strong>：預設 <code>--length_required 15</code> 已足夠；若手動設太高（如 100 bp）會把 FFPE 較短片段大量丟棄。</li>
+            <li><strong>舊版對照踩坑</strong>：舊版 Trimmomatic 腳本中 Tumor 腳本漏寫 <code>mkdir ./trimmomatic</code>，若先跑 Tumor 會直接失敗；改用 Nextflow 模組可徹底避免。</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- 2. bwa-mem2 -->
+      <section id="bwa-mem2" class="tool-section" data-cat="prep">
+        <div class="tool-head">
+          <h2>bwa-mem2 2.2.1 — 短讀序列比對至參考基因體</h2>
+          <span class="status-pill pill-modern">新版主力</span>
+        </div>
+        <div class="tool-meta">
+          <span>Container: quay.io/biocontainers/bwa-mem2:2.2.1--hd03093a_5</span>
+          <span>取代：BWA-MEM 0.7.17</span>
+        </div>
+        <p class="tool-summary">
+          與 BWA-MEM 演算法數值等價，但針對現代 CPU（AVX2 / AVX-512）重寫 SIMD 向量指令，比對速度提升 <strong>2–3 倍</strong>。
+        </p>
+
+        <h3>關鍵參數說明</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>參數</th><th>本流程設定</th><th>意義與為什麼這樣設</th></tr></thead>
+            <tbody>
+              <tr><td><code>bwa-mem2 index</code></td><td>對 <code>GRCh38.fa</code> 建一次</td><td>產生 <code>.0123</code>、<code>.amb</code>、<code>.ann</code>、<code>.bwt.2bit.64</code>、<code>.pac</code> 五支索引檔（約佔 ~10 GB）。</td></tr>
+              <tr><td><code>-t</code></td><td><code>task.cpus</code></td><td>CPU 執行緒數。</td></tr>
+              <tr><td><code>-R</code></td><td><code>@RG\tID:..\tSM:..\tPL:ILLUMINA\tLB:..</code></td><td>寫入 Read Group 標頭。<strong><code>SM</code> 是最關鍵欄位</strong>：GATK Mutect2 的 <code>-normal</code> 參數就是直接比對這個 <code>SM</code> 字串！</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>資料來源與輸入需求</h3>
+        <div class="source-box">
+          <strong>輸入</strong>：<code>fastp</code> 修剪後的成對 FASTQ ＋ 已建立 <code>bwa-mem2 index</code> 的 GRCh38 FASTA（參考資料下載見最下方 <a href="#datasources">參考資料與 Truth Set</a>）。
+        </div>
+
+        <h3>怎麼用</h3>
+        <div class="code-block">
+          <div class="code-head"><span>bwa-mem2 建索引與比對</span><button class="copy-btn" data-copy="c-bwa">複製</button></div>
+          <pre id="c-bwa"># 1. 建索引（僅需一次，建議至少 48 GB RAM）
+docker run --rm -v /data/ref:/ref quay.io/biocontainers/bwa-mem2:2.2.1--hd03093a_5 \
+  bwa-mem2 index /ref/GRCh38.d1.vd1.fa
+
+# 2. 比對並寫入標準 @RG
+docker run --rm -v "$PWD":/work -v /data/ref:/ref quay.io/biocontainers/bwa-mem2:2.2.1--hd03093a_5 \
+  bwa-mem2 mem -t 16 -R '@RG\tID:S1T\tSM:S1T\tPL:ILLUMINA\tLB:S1T' \
+  /ref/GRCh38.d1.vd1.fa /work/S1T_R1.trimmed.fastq.gz /work/S1T_R2.trimmed.fastq.gz > S1T.sam</pre>
+        </div>
+
+        <h3>實戰雷點</h3>
+        <div class="pitfall-box">
+          <ul>
+            <li><strong>索引不可跟舊版 <code>bwa</code> 混用</strong>：<code>bwa-mem2</code> 索引格式不同（<code>.bwt.2bit.64</code>），而且對人類全基因體建索引峰值記憶體需 ~45–60 GB，小記憶體電腦建議直接下載或先在伺服器建好。</li>
+            <li><strong>舊版腳本雷點（<code>-aM -T 0</code>）</strong>：舊腳本設 <code>-T 0</code> 把最低比對分數降到 0 並加 <code>-a</code> 輸出所有次佳比對，會讓 BAM 體積暴增並塞進大量低品質雜訊；新版直接用預設值即可。</li>
+            <li><strong><code>-R</code> 漏寫 <code>\t</code> 轉義</strong>：Shell / Nextflow 中若把 <code>\t</code> 吃成字面 <code>t</code>，GATK 會直接拒絕讀取 BAM，務必用 <code>samtools view -H | grep '^@RG'</code> 檢查。</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- 3. samtools + BQSR -->
+      <section id="samtools-bqsr" class="tool-section" data-cat="prep">
+        <div class="tool-head">
+          <h2>samtools 1.21（MarkDup）與 GATK BQSR 選項</h2>
+          <span class="status-pill pill-modern">新版主力</span>
+        </div>
+        <div class="tool-meta">
+          <span>Container: staphb/samtools:1.21 / broadinstitute/gatk:4.6.1.0</span>
+          <span>取代：Picard SortSam + MarkDuplicates + 強制 BQSR</span>
+        </div>
+        <p class="tool-summary">
+          將比對結果排序、標記 PCR 重複讀段並建立 <code>.bai</code> 索引。針對 2025–2026 主流 caller（DeepSomatic 與 Mutect2 局部組裝），本流程預設 <code>--skip_bqsr true</code> 省去重寫整顆 BAM 的無效 I/O。
+        </p>
+
+        <h3>關鍵參數說明</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>指令／參數</th><th>作用</th><th>為什麼順序不能換</th></tr></thead>
+            <tbody>
+              <tr><td><code>samtools sort -n</code></td><td>依 Read 名稱排序（name-sort）</td><td><code>fixmate</code> 要求成對的 R1/R2 必須相鄰，否則會報錯。</td></tr>
+              <tr><td><code>samtools fixmate -m</code></td><td>修補成對標記並寫入 <code>ms</code>（mate score）標籤</td><td><strong>漏加 <code>-m</code> 會導致後面的 <code>markdup</code> 無法判斷哪條 read 品質較佳！</strong></td></tr>
+              <tr><td><code>samtools sort</code></td><td>轉回染色體座標排序（coordinate-sort）</td><td><code>markdup</code> 與下游所有 variant caller 都要求座標排序。</td></tr>
+              <tr><td><code>samtools markdup</code></td><td>標記 PCR/光學重複讀段（預設標記 flag <code>0x400</code>、不刪除）</td><td>保留原資料同時讓下游 caller 自動略過重複讀段（注意不可誤加 <code>-r</code> 硬刪，以免影響 QC 統計）。</td></tr>
+              <tr><td><code>--skip_bqsr</code>（Nextflow）</td><td>預設 <code>true</code></td><td>對現代 Illumina NovaSeq / 深度學習模型與局部組裝 caller 準確度收益幾乎為零；僅需與舊版 GDC 完全對齊時才設 <code>false</code>。</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>怎麼用</h3>
+        <div class="code-block">
+          <div class="code-head"><span>samtools 四步標準標記重複</span><button class="copy-btn" data-copy="c-sam">複製</button></div>
+          <pre id="c-sam">samtools sort -n -@ 8 -o S1T.namesort.bam S1T.sam
+samtools fixmate -m -@ 8 S1T.namesort.bam S1T.fixmate.bam
+samtools sort -@ 8 -o S1T.coordsort.bam S1T.fixmate.bam
+samtools markdup -@ 8 S1T.coordsort.bam S1T.markdup.bam
+samtools index -@ 8 S1T.markdup.bam</pre>
+        </div>
+
+        <h3>實戰雷點</h3>
+        <div class="pitfall-box">
+          <ul>
+            <li><strong>參考字典不一致</strong>：<code>GATK_BQSR</code> 需要 <code>.fa.fai</code> 與 <code>.dict</code>；若 BAM 是用 <code>Homo_sapiens_assembly38</code>（3,366 contigs）比對，不可直接丟進 <code>GRCh38.d1.vd1</code>（2,779 contigs）跑 GATK。</li>
+            <li><strong>無錯誤中止直接 <code>rm</code></strong>：舊版 Shell 腳本沒開 <code>set -euo pipefail</code> 卻在末行直接 <code>rm</code> 刪檔，某步失敗會把上一步剛做完的 BAM 刪光。</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- 4. DeepSomatic -->
+      <section id="deepsomatic" class="tool-section" data-cat="caller">
+        <div class="tool-head">
+          <h2>Google DeepSomatic 1.11.0 — 深度學習體細胞偵測（CPU / GPU）</h2>
+          <span class="status-pill pill-modern">新版主力</span>
+        </div>
+        <div class="tool-meta">
+          <span>Container: google/deepsomatic:1.11.0（CPU） / google/deepsomatic:1.11.0-gpu（GPU）</span>
+          <span>論文：Park et al., Nature Biotechnology 2025</span>
+        </div>
+        <p class="tool-summary">
+          將配對 Tumor/Normal BAM 的 pileup 轉成多通道影像張量，以卷積神經網路（CNN）直接同時預測 SNV 與 Indel。在消費級 RTX 2060（6 GB VRAM）上跑完整顆全外顯子僅需 <strong>~11 分鐘</strong>。
+        </p>
+
+        <h3>關鍵參數說明</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>參數</th><th>本流程設定</th><th>意義與為什麼這樣設</th></tr></thead>
+            <tbody>
+              <tr><td><code>--model_type</code></td><td><code>WES</code></td><td>選擇對應定序策略的預訓練權重。Illumina 配對外顯子用 <code>WES</code>；福馬林固定石蠟包埋檢體可選 <code>FFPE_WES</code>；全基因體用 <code>WGS</code>。</td></tr>
+              <tr><td><code>--reads_normal</code> / <code>--reads_tumor</code></td><td>配對 BAM（須附 <code>.bai</code>）</td><td>明確用旗標指定 Normal 與 Tumor，不易放反。</td></tr>
+              <tr><td><code>--regions</code></td><td><code>target.bed</code>（3 欄 BED）</td><td>限制只在捕獲外顯子區間推論，省下 >95% 時間。</td></tr>
+              <tr><td><code>--num_shards</code></td><td><code>task.cpus</code></td><td>第一階段 <code>make_examples</code> 的 CPU 平行分片數。</td></tr>
+              <tr><td><code>--call_variants_extra_args</code></td><td><code>"batch_size=256,writer_threads=2"</code></td><td><strong>6 GB VRAM 消費級 GPU 必調參數！</strong>預設 <code>batch_size=1024</code> + 16 writer threads 會在 RTX 2060 直接 OOM 崩潰。</td></tr>
+              <tr><td><code>--intermediate_results_dir</code></td><td><code>"$PWD/tmp_ds"</code>（絕對路徑）</td><td>存放階段間 tfrecord 暫存檔，跑完即可刪除。</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>資料來源與輸入需求</h3>
+        <div class="source-box">
+          <strong>輸入</strong>：座標排序並索引的 Tumor/Normal BAM ＋ GRCh38 FASTA（附 <code>.fai</code>）＋ 外顯子 <code>target.bed</code>。<strong>不需要</strong>額外下載 gnomAD、PoN 或 dbSNP。
+        </div>
+
+        <h3>怎麼用（WSL2 + NVIDIA GPU 實測通過指令）</h3>
+        <div class="code-block">
+          <div class="code-head"><span>DeepSomatic 1.11.0-gpu（WSL2 Docker）</span><button class="copy-btn" data-copy="c-ds">複製</button></div>
+          <pre id="c-ds">docker run --rm --gpus all \
+  -v /usr/lib/wsl:/usr/lib/wsl:ro \
+  -e LD_LIBRARY_PATH=/usr/lib/wsl/lib:/usr/local/nvidia/lib:/usr/local/nvidia/lib64 \
+  -v "$PWD":/work -v /data/ref:/ref \
+  google/deepsomatic:1.11.0-gpu \
+  run_deepsomatic \
+    --model_type=WES \
+    --ref=/ref/GRCh38.d1.vd1.fa \
+    --reads_normal=/work/NORMAL.bam \
+    --reads_tumor=/work/TUMOR.bam \
+    --regions=/ref/exome.bed \
+    --output_vcf=/work/SAMPLE.deepsomatic.vcf.gz \
+    --sample_name_normal=NORMAL --sample_name_tumor=TUMOR \
+    --num_shards=8 \
+    --call_variants_extra_args="batch_size=256,writer_threads=2" \
+    --intermediate_results_dir=/work/tmp_ds</pre>
+        </div>
+
+        <h3>實戰雷點（全數本機親踩驗證）</h3>
+        <div class="pitfall-box">
+          <ul>
+            <li><strong>雷點 1｜WSL2 容器抓不到 GPU（<code>CUDA_ERROR_NOT_FOUND</code>）</strong>：映像內建 <code>cuda-compat-12-3</code> 會遮蔽 WSL2 主機驅動，必須加掛 <code>-v /usr/lib/wsl:/usr/lib/wsl:ro</code> 並將 <code>/usr/lib/wsl/lib</code> 置於 <code>LD_LIBRARY_PATH</code> 最前方（本流程 <code>modules/deepsomatic/main.nf</code> 已自動偵測處理）。</li>
+            <li><strong>雷點 2｜6 GB 顯卡 <code>exit 247</code> OOM</strong>：RTX 2060 實測可用 VRAM 約 4.0 GB，未加 <code>batch_size=256,writer_threads=2</code> 必爆記憶體。</li>
+            <li><strong>雷點 3｜相對路徑崩潰</strong>：<code>--intermediate_results_dir=./tmp_ds</code> 會觸發 <code>Found multiple file patterns</code>，必須傳絕對路徑。</li>
+            <li><strong>雷點 4｜基準驗證 Data Leakage</strong>：DeepSomatic WES 模型訓練時看過 <code>SEQC2 HCC1395</code> 的 <code>chr2–22</code>，僅保留 <code>chr1</code> 作測試；用 SEQC2 評估時不可把全染色體分數當無洩漏表現（訓練區 FDR 1.7% vs 未見過 chr1 FDR 6.6%）。</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- 5. Mutect2 -->
+      <section id="mutect2" class="tool-section" data-cat="caller">
+        <div class="tool-head">
+          <h2>GATK 4.6.1.0 Mutect2 — 局部單倍型組裝體細胞偵測</h2>
+          <span class="status-pill pill-modern">新版主力</span>
+        </div>
+        <div class="tool-meta">
+          <span>Container: broadinstitute/gatk:4.6.1.0</span>
+          <span>三步驟：Mutect2 → LearnReadOrientationModel → FilterMutectCalls</span>
+        </div>
+        <p class="tool-summary">
+          透過局部 de Bruijn 圖重新組裝（local assembly）同步解析鄰近 SNV 與 Indel，並結合群體頻率（gnomAD）、Panel of Normals（PoN）與讀取方向偏差模型過濾氧化損傷與系統性假陽性。
+        </p>
+
+        <h3>關鍵參數說明</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>步驟／參數</th><th>本流程設定</th><th>意義與為什麼這樣設</th></tr></thead>
+            <tbody>
+              <tr><td><code>-I</code>（給兩次）</td><td>Tumor BAM + Normal BAM</td><td>同時載入腫瘤與配對正常樣本。</td></tr>
+              <tr><td><code>-normal</code></td><td><code>meta.normal_id</code></td><td>告訴 Mutect2 哪個樣本是 Normal；<strong>必須與 Normal BAM 標頭 <code>@RG SM:</code> 字串完全一致</strong>。</td></tr>
+              <tr><td><code>-L</code></td><td><code>target.bed</code></td><td>限制只在目標捕獲區間組裝，大幅縮短執行時間。</td></tr>
+              <tr><td><code>--germline-resource</code></td><td><code>af-only-gnomad.hg38.vcf.gz</code></td><td>提供常見生殖系族群等位基因頻率作為貝氏先驗，濾除沒在 Normal 抓到的生殖系變異。</td></tr>
+              <tr><td><code>-pon</code></td><td><code>1000g_pon.hg38.vcf.gz</code></td><td>Panel of Normals，扣除反覆出現的定序平台與比對系統性假訊號。</td></tr>
+              <tr><td><code>--f1r2-tar-gz</code></td><td><code>*.f1r2.tar.gz</code></td><td>蒐集 F1R2 / F2R1 股方向計數，為下一步 <code>LearnReadOrientationModel</code> 必備輸入。</td></tr>
+              <tr><td><code>--native-pair-hmm-threads</code></td><td><code>task.cpus</code></td><td>啟用原生 AVX PairHMM 多執行緒加速。</td></tr>
+              <tr><td><code>LearnReadOrientationModel</code> + <code>--ob-priors</code></td><td>強制啟用</td><td>訓練氧化損傷（OxoG, G&gt;T/C&gt;A）與 FFPE 脫胺（C&gt;T）方向偏差模型，交由 <code>FilterMutectCalls</code> 過濾。</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>資料來源與輸入需求</h3>
+        <div class="source-box">
+          <ul>
+            <li><strong>必備索引</strong>：<code>GRCh38.fa</code> 必須同時在同目錄存在 <code>.fa.fai</code> 與 <code>.dict</code>（可用 <code>gatk CreateSequenceDictionary</code> 產生）。</li>
+            <li><strong>GATK 官方公開資源</strong>：<code>gs://gatk-best-practices/somatic-hg38/</code>（<code>af-only-gnomad.hg38.vcf.gz</code>、<code>1000g_pon.hg38.vcf.gz</code>、<code>small_exac_common_3.hg38.vcf.gz</code>，皆須附 <code>.tbi</code>）。</li>
+          </ul>
+        </div>
+
+        <h3>怎麼用</h3>
+        <div class="code-block">
+          <div class="code-head"><span>Mutect2 完整三步驟（含 OB-model）</span><button class="copy-btn" data-copy="c-m2">複製</button></div>
+          <pre id="c-m2"># Step 1: Mutect2 calling + F1R2 蒐集
+gatk --java-options "-Xmx8g" Mutect2 \
+  -R GRCh38.d1.vd1.fa -I TUMOR.bam -I NORMAL.bam -normal NORMAL_SM \
+  -L targets.bed --germline-resource af-only-gnomad.hg38.vcf.gz -pon 1000g_pon.hg38.vcf.gz \
+  --f1r2-tar-gz S1.f1r2.tar.gz --native-pair-hmm-threads 8 -O S1.unfiltered.vcf.gz
+
+# Step 2: 訓練方向偏差模型
+gatk LearnReadOrientationModel -I S1.f1r2.tar.gz -O S1.ob-priors.tar.gz
+
+# Step 3: 過濾（同目錄須保留 S1.unfiltered.vcf.gz.stats）
+gatk FilterMutectCalls -R GRCh38.d1.vd1.fa -V S1.unfiltered.vcf.gz \
+  --ob-priors S1.ob-priors.tar.gz -O S1.filtered.vcf.gz</pre>
+        </div>
+
+        <h3>實戰雷點</h3>
+        <div class="pitfall-box">
+          <ul>
+            <li><strong>漏跑 OB-model 偽陽性暴增 2.4 倍</strong>：舊版腳本註解寫了 Read Orientation Workflow 卻漏掉 <code>--f1r2-tar-gz</code> 與 <code>LearnReadOrientationModel</code>，SEQC2 實測單跑 FP 從 <code>121</code> 飆升至 <code>288</code>（F1 0.796 → 0.731）。</li>
+            <li><strong>別刪掉 <code>.vcf.gz.stats</code></strong>：<code>FilterMutectCalls</code> 預設讀取與 VCF 同路徑的 <code>.stats</code> 檔，遺漏會直接中斷。</li>
+            <li><strong>臨床高污染檢體補跑</strong>：若懷疑樣本交叉污染，建議加跑 <code>GetPileupSummaries</code> + <code>CalculateContamination</code>（搭配 <code>small_exac_common_3</code>）傳入 <code>--contamination-table</code>。</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- 6. Strelka2 -->
+      <section id="strelka2" class="tool-section" data-cat="caller">
+        <div class="tool-head">
+          <h2>Strelka2 2.9.10 — 高速貝氏體細胞偵測（輔助 Ensemble）</h2>
+          <span class="status-pill pill-modern">輔助投票</span>
+        </div>
+        <div class="tool-meta">
+          <span>Container: quay.io/biocontainers/strelka:2.9.10--h9ee0642_1</span>
+          <span>SEQC2 單跑耗時：5.6 分鐘</span>
+        </div>
+        <p class="tool-summary">
+          執行速度極快且召回率高（SEQC2 Callable Recall 86.5%、Indel 24/38），但缺乏內建 PoN 與族群頻率過濾，適合做為多工具投票的第三票，<strong>不建議單獨輸出</strong>。
+        </p>
+
+        <h3>關鍵參數說明</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>參數</th><th>本流程設定</th><th>意義與為什麼這樣設</th></tr></thead>
+            <tbody>
+              <tr><td><code>--tumorBam</code> / <code>--normalBam</code></td><td>配對 BAM</td><td>指定腫瘤與配對正常樣本。</td></tr>
+              <tr><td><code>--callRegions</code></td><td><strong>bgzip + tabix 的 <code>.bed.gz</code></strong></td><td>只在外顯子區間呼叫（必須附同目錄 <code>.bed.gz.tbi</code>）。</td></tr>
+              <tr><td><code>--exome</code></td><td><strong>WES 必加</strong></td><td>關閉 WGS 的高深度異常濾除（否則外顯子 100x–300x 區域會被當成重複區大量濾掉）。</td></tr>
+              <tr><td><code>runWorkflow.py -m local -j</code></td><td><code>task.cpus</code></td><td>本機多核平行執行，分別產出 <code>somatic.snvs.vcf.gz</code> 與 <code>somatic.indels.vcf.gz</code>。</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>怎麼用</h3>
+        <div class="code-block">
+          <div class="code-head"><span>Strelka2 WES 兩步執行</span><button class="copy-btn" data-copy="c-s2">複製</button></div>
+          <pre id="c-s2">configureStrelkaSomaticWorkflow.py \
+  --tumorBam TUMOR.bam --normalBam NORMAL.bam \
+  --referenceFasta GRCh38.d1.vd1.fa \
+  --callRegions targets.bed.gz --exome --runDir strelka_run
+strelka_run/runWorkflow.py -m local -j 8</pre>
+        </div>
+
+        <h3>實戰雷點</h3>
+        <div class="pitfall-box">
+          <ul>
+            <li><strong>絕不可單跑當最終結果</strong>：SEQC2 實測 Strelka2 單跑偽陽性高達 <strong>943 筆（Precision 僅 0.415）</strong>；必須與 Mutect2 / DeepSomatic 交集投票使用。</li>
+            <li><strong>未壓縮 BED 直接報錯</strong>：<code>--callRegions</code> 不接受純文字 <code>.bed</code>，一定要先 <code>bgzip</code> + <code>tabix -p bed</code>。</li>
+            <li><strong>FORMAT 無 <code>AF</code> 欄位</strong>：Strelka2 SNV 使用 <code>AU/CU/GU/TU</code> tier counts、Indel 使用 <code>TAR/TIR</code>，合併腳本需用專用 parser（如 <code>pymaftools</code>）計算 VAF。</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- 7. MuSE -->
+      <section id="muse" class="tool-section" data-cat="caller">
+        <div class="tool-head">
+          <h2>MuSE 2.1.2 — 馬可夫替換模型（舊版對照，僅 SNV）</h2>
+          <span class="status-pill pill-legacy">舊版對照</span>
+        </div>
+        <div class="tool-meta">
+          <span>Container: quay.io/biocontainers/muse:2.1.2--h3b3e331_3</span>
+          <span>SEQC2 耗時：4.8 分鐘（8 核）</span>
+        </div>
+        <p class="tool-summary">
+          以演化馬可夫模型估計鹼基替換率並分級（<code>PASS</code> + <code>Tier1–5</code>）。SNV 精準度極高（SEQC2 <code>PASS</code> Precision 0.982），但<strong>演算法完全不支援 Indel</strong>。
+        </p>
+
+        <h3>關鍵參數說明</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>參數</th><th>設定</th><th>意義與為什麼這樣設</th></tr></thead>
+            <tbody>
+              <tr><td><code>MuSE call &lt;T.bam&gt; &lt;N.bam&gt;</code></td><td><strong>Tumor 在前、Normal 在後</strong></td><td>位置參數，沒有 <code>--tumor</code> 旗標，放反結果完全錯誤。</td></tr>
+              <tr><td><code>-l</code></td><td><code>target.bed</code></td><td>限制呼叫區間（舊版腳本未加導致全基因體掃描耗時）。</td></tr>
+              <tr><td><code>MuSE sump -E</code></td><td>WES 必用 <code>-E</code></td><td>外顯子模式門檻（WGS 改用 <code>-G</code>）。</td></tr>
+              <tr><td><code>-D</code></td><td><code>dbsnp138.vcf.gz</code>（須附 <code>.tbi</code>）</td><td>用來建立已知 SNP 誤差模型，調整 <code>PASS / Tier1–5</code> 切點。</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>實戰雷點</h3>
+        <div class="pitfall-box">
+          <ul>
+            <li><strong>天生 0 Indel</strong>：在 SEQC2 實測 Indel 為 <code>0/38</code>，導致「Mutect2 + MuSE + VarScan2」三工具投票在 Indel 上退化成兩工具交集。</li>
+            <li><strong><code>.tbi</code> 時間戳報錯</strong>：若參考 VCF 的 <code>.tbi</code> 修改時間早於 <code>.vcf.gz</code>，<code>MuSE sump</code> 會立刻失敗，執行 <code>touch ref.vcf.gz.tbi</code> 即可解決。</li>
+            <li><strong><code>PASS</code> vs <code>PASS+Tier1-4</code> 權衡</strong>：只取 <code>PASS</code> 精準度 98.2% 但漏掉較多 SNV（Recall 61.8%）；納入 <code>Tier1–4</code> 召回升至 69.3%，但單跑 FP 由 10 升至 144。</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- 8. VarScan2 -->
+      <section id="varscan2" class="tool-section" data-cat="caller">
+        <div class="tool-head">
+          <h2>VarScan 2.4.6 — Fisher 精確檢定體細胞偵測（舊版對照）</h2>
+          <span class="status-pill pill-legacy">舊版對照</span>
+        </div>
+        <div class="tool-meta">
+          <span>Container: quay.io/biocontainers/varscan:2.4.6--hdfd78af_1</span>
+          <span>SEQC2 耗時：4.6 分鐘（6 染色體區塊平行）</span>
+        </div>
+        <p class="tool-summary">
+          讀取 <code>samtools mpileup</code> 逐鹼基統計，對 Normal 與 Tumor 的等位基因計數執行 Fisher 精確檢定，再用 <code>processSomatic</code> 切分出高信心體細胞突變（<code>Somatic.hc</code>）。
+        </p>
+
+        <h3>關鍵參數說明</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>參數</th><th>設定</th><th>意義與為什麼這樣設</th></tr></thead>
+            <tbody>
+              <tr><td><code>samtools mpileup -q 1 -B -l</code></td><td><code>NORMAL.bam TUMOR.bam</code></td><td><strong>Normal 在前、Tumor 在後</strong>（與 MuSE 相反！）；<code>-q 1</code> 過濾 MAPQ=0；<code>-B</code> 停用 BAQ 避免過度拉低 Indel 附近品質；<strong>必加 <code>-l target.bed</code></strong>。</td></tr>
+              <tr><td><code>varscan somatic --mpileup 1</code></td><td>搭配 <code>/dev/stdin</code> 管線</td><td>直接讀雙樣本 mpileup 串流，不落地巨大中間 <code>.pileup</code> 檔。</td></tr>
+              <tr><td><code>--min-var-freq 0.05</code></td><td>5% VAF 下限</td><td>與後續 <code>processSomatic --min-tumor-freq 0.05</code> 對齊。</td></tr>
+              <tr><td><code>--output-vcf 1</code></td><td>輸出 VCF 格式</td><td>輸出 <code>GT:GQ:DP:RD:AD:FREQ:DP4</code>，分別寫出 <code>.snp.vcf</code> 與 <code>.indel.vcf</code>。</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>實戰雷點</h3>
+        <div class="pitfall-box">
+          <ul>
+            <li><strong>舊版腳本未加 <code>-l BED</code></strong>：直接全基因體輸出純文字 <code>.pileup</code> 檔，單一樣本可佔數十 GB 磁碟並大幅拖慢流程。</li>
+            <li><strong>Indel 表現偏弱</strong>：SEQC2 實測 <code>Somatic.hc</code> 的 Indel F1 僅 <code>0.395</code>（17 TP / 31 FP），遠落後 DeepSomatic（0.750）與 Mutect2（0.619）。</li>
+            <li><strong>非標準標頭與欄名</strong>：輸出 VCF 缺少 <code>##contig</code> 標頭（<code>bcftools index</code> 前須補上），且樣本欄名永遠寫死 <code>NORMAL</code> / <code>TUMOR</code>，容易讓預期實際樣本 ID 的合併腳本崩潰。</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- 9. bcftools -->
+      <section id="bcftools" class="tool-section" data-cat="merge">
+        <div class="tool-head">
+          <h2>bcftools 1.21 — 多等位基因拆分與左對齊正規化</h2>
+          <span class="status-pill pill-modern">新版必經</span>
+        </div>
+        <div class="tool-meta">
+          <span>Container: staphb/bcftools:1.21</span>
+          <span>模組：modules/vcf_normalize/main.nf</span>
+        </div>
+        <p class="tool-summary">
+          不同 caller 對重複序列區的 Indel 會有不同座標寫法（左對齊 vs 右對齊），且可能將同一位點的多種突變寫在同一列（<code>ALT=A,T</code>）。所有 caller 輸出在比對、合併與計分前都必須先做標準化。
+        </p>
+
+        <h3>關鍵參數說明</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>參數</th><th>本流程設定</th><th>意義與為什麼這樣設</th></tr></thead>
+            <tbody>
+              <tr><td><code>bcftools concat -a -Oz</code></td><td>合併同 caller 的 SNV + Indel VCF</td><td><code>-a</code>（<code>--allow-overlaps</code>）允許 SNV 與 Indel 檔座標重疊。</td></tr>
+              <tr><td><code>bcftools norm -f &lt;ref&gt;</code></td><td>傳入同版 GRCh38 FASTA</td><td>對照參考序列將所有 Indel 統一往左側精簡對齊（left-alignment &amp; parsimony）。</td></tr>
+              <tr><td><code>-m -any</code></td><td>拆分多等位基因</td><td>把 <code>ALT=A,T</code> 拆成兩列獨立記錄，同時正確拆分 <code>AD/AF</code> 數值。</td></tr>
+              <tr><td><code>--check-ref w</code></td><td>REF 不符時警告而非中斷</td><td>避免極少數舊工具（如 VarScan2 邊界記錄）大小寫或 N 鹼基造成流程中斷。</td></tr>
+              <tr><td><code>bcftools sort</code> + <code>index -t</code></td><td>座標排序並建 <code>.tbi</code></td><td>確保索引完整供下游合併與計分讀取。</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>怎麼用</h3>
+        <div class="code-block">
+          <div class="code-head"><span>bcftools 標準正規化管線</span><button class="copy-btn" data-copy="c-bcf">複製</button></div>
+          <pre id="c-bcf">bcftools norm -f GRCh38.d1.vd1.fa -m -any --check-ref w raw.vcf.gz \
+  | bcftools sort -Oz -o canonical.vcf.gz
+bcftools index -t canonical.vcf.gz</pre>
+        </div>
+
+        <h3>實戰雷點</h3>
+        <div class="pitfall-box">
+          <ul>
+            <li><strong><code>staphb/bcftools:1.21</code> 沒有獨立 <code>tabix</code> 指令</strong>：容器內改用 <code>bcftools index -t</code> 產生完全等價的 <code>.tbi</code> 檔。</li>
+            <li><strong>未正規化直接 <code>pd.merge</code></strong>：遇到同一個 Indel 在兩家 caller 座標差 1–5 bp 時會直接漏掉交集，白白損失真陽性。</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- 10. pymaftools -->
+      <section id="pymaftools" class="tool-section" data-cat="merge">
+        <div class="tool-head">
+          <h2>pymaftools 0.6.0（VCF 模組）— 統一多工具合併與一致性診斷</h2>
+          <span class="status-pill pill-modern">新版標準</span>
+        </div>
+        <div class="tool-meta">
+          <span>Repo: github.com/xu62u4u6/pymaftools（dev）</span>
+          <span>支援 8 家 caller 自動偵測</span>
+        </div>
+        <p class="tool-summary">
+          取代舊版手寫合併腳本與多支膠水腳本（<code>split_vcf.py</code> / <code>fix_single_vcf.py</code>），原生自動解析 8 家 caller、支援 SNV/Indel 分開門檻與跨工具 VAF 衝突警告，直接輸出相容 <code>vcf2maf</code> 的標準 <code>VCFv4.2</code>。
+        </p>
+
+        <h3>關鍵 API 與參數說明</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>方法／參數</th><th>建議設定</th><th>意義與為什麼這樣設</th></tr></thead>
+            <tbody>
+              <tr><td><code>VCF.read_vcf(paths, caller="auto")</code></td><td>可傳多檔 list（如 VarScan SNP + INDEL）</td><td>自動從表頭辨識 <code>deepsomatic / mutect2 / strelka2 / muse / varscan2 / pindel / dragen / lofreq</code>，依 FORMAT 鍵名解析 DP/AD/AF。</td></tr>
+              <tr><td><code>filter_variants(min_dp, min_ad, min_af)</code></td><td><strong>50–60x WES 建議 <code>min_dp=15–20</code></strong>、<code>min_ad=3</code>、<code>min_af=0.05</code></td><td>過濾低覆蓋與低支持度雜訊。<strong>注意函式預設值仍為 <code>min_dp=30</code>，請依樣本中位深度調整！</strong></td></tr>
+              <tr><td><code>min_callers_snv</code> / <code>min_callers_indel</code></td><td>如 SNV=2、Indel=1 或 2</td><td>允許將 SNV 與 Indel 投票門檻拆開，避免僅支援 SNV 的 caller（如 MuSE）壓低 Indel 召回率。</td></tr>
+              <tr><td><code>vaf_spread_warn</code></td><td>預設 <code>0.2</code></td><td>當不同 caller 對同一位點估算的 VAF 落差超過 20% 時自動發出警告。</td></tr>
+              <tr><td><code>VCF.concordance_summary()</code></td><td>合併前必跑</td><td>直接計算兩兩 caller 的 Jaccard 相似度與各工具獨有突變數，方便檢視差異來源。</td></tr>
+              <tr><td><code>to_file(out, sort=True)</code></td><td><code>sort=True</code></td><td>輸出標準 <code>VCFv4.2</code>（<code>GT:DP:AD:AF</code>、<code>INFO=CALLERS=...;N_CALLERS=...</code>），依染色體與整數座標自然排序。</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>怎麼用</h3>
+        <div class="code-block">
+          <div class="code-head"><span>pymaftools 多工具合併與一致性診斷</span><button class="copy-btn" data-copy="c-maf">複製</button></div>
+          <pre id="c-maf">from pymaftools.core import VCF
+
+m2 = VCF.read_vcf("S1.mutect2.canonical.vcf.gz").filter_variants(min_dp=15, min_ad=3, min_af=0.05)
+ds = VCF.read_vcf("S1.deepsomatic.canonical.vcf.gz").filter_variants(min_dp=15, min_ad=3, min_af=0.05)
+
+# 1. 檢視兩家交集與獨有突變數
+print(VCF.concordance_summary([ds, m2], min_callers=2))
+
+# 2. 產出標準 VCFv4.2（直接餵 vcf2maf）
+merged = VCF.merge_callers([ds, m2], min_callers=2, sort=True)
+merged.to_file("S1.consensus.vcf", sort=True)</pre>
+        </div>
+
+        <h3>實戰雷點</h3>
+        <div class="pitfall-box">
+          <ul>
+            <li><strong>預設 <code>min_dp=30</code> 會大幅砍低中深度 WES 召回率</strong>：本次 SEQC2 實測確認，<code>DP≥30</code> 直接切掉 199 筆原本 2-caller 都抓到的真實突變（Recall 67.9% → 44.8%）；跑 DeepSomatic 或標準 50–80x WES 時務必顯式調降或交由 caller 原生過濾。</li>
+            <li><strong>切勿複製早期筆記草稿</strong>：更早期的筆記版腳本含 <code>DP &gt;= AD</code> 筆誤與跨樣本 <code>groupby.max</code> 假共識 Bug，請全面統一改用 <code>pymaftools 0.6.0</code>。</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- 11. Data Sources & Truth Sets -->
+      <section id="datasources" class="tool-section" data-cat="data">
+        <div class="tool-head">
+          <h2>公開參考資料與黃金基準（Truth Sets）來源總覽</h2>
+          <span class="status-pill pill-data">資料來源</span>
+        </div>
+        <p class="tool-summary">
+          整理所有參考基因體、Mutect2 輔助資源、外顯子捕獲 BED 與全球公認癌症體細胞黃金標準的取得來源與常見地雷。
+        </p>
+
+        <h3>1. 參考基因體與 GATK 體細胞資源包</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>檔案</th><th>公開來源</th><th>用途與注意事項</th></tr></thead>
+            <tbody>
+              <tr>
+                <td><strong>GRCh38 參考基因體</strong></td>
+                <td>GDC <code>GRCh38.d1.vd1.fa</code>（2,779 contigs）或 Broad <code>Homo_sapiens_assembly38.fasta</code>（3,366 contigs）</td>
+                <td>整個流程從比對、calling 到正規化<strong>必須全程使用同一版 FASTA</strong>，不可混用不同 contig 數版本；必建 <code>.fai</code>、<code>.dict</code> 與 <code>bwa-mem2</code> 索引。</td>
+              </tr>
+              <tr>
+                <td><strong>GATK Somatic 資源包</strong></td>
+                <td>Google Cloud 公開桶 <code>gs://gatk-best-practices/somatic-hg38/</code></td>
+                <td>包含 <code>af-only-gnomad.hg38.vcf.gz</code>（~3.0 GB）、<code>1000g_pon.hg38.vcf.gz</code>（~17 MB）、<code>small_exac_common_3.hg38.vcf.gz</code>（污染估算用），皆須附 <code>.tbi</code>。</td>
+              </tr>
+              <tr>
+                <td><strong>外顯子 Target BED</strong></td>
+                <td>依實際建庫試劑組向廠商下載（如 Agilent SureSelect V6 / V8、Twist Exome 2.0）</td>
+                <td><strong>不可拿別版 BED 混套</strong>（實查舊版 CNV 腳本曾誤將 V5 50Mbp BED 套在 V8 41.6Mbp 樣本上）；使用前先清洗為 3 欄（<code>chr start end</code>）排序並 <code>bgzip + tabix -p bed</code>。</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>2. 癌症體細胞黃金標準基準（Somatic Truth Sets）</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Truth Set</th><th>癌種與公開取得路徑</th><th>與 DeepSomatic 訓練集關係</th><th>使用建議</th></tr></thead>
+            <tbody>
+              <tr>
+                <td><strong>FDA SEQC2 HCC1395 / BL</strong></td>
+                <td>三陰性乳癌（Fang et al., <em>Nat Biotechnol</em> 2021）；NCBI SRA / FTP 公開</td>
+                <td><strong>注意洩漏</strong>：DeepSomatic WES 訓練看過 <code>chr2–22</code>，<strong>僅 <code>chr1</code> 為 hold-out</strong></td>
+                <td>用於測試 DeepSomatic 時必須單獨報告 <code>chr1</code>（107 真值）表現，不可僅報全染色體。</td>
+              </tr>
+              <tr>
+                <td><strong>NIST GIAB + NYGC HG008</strong></td>
+                <td>胰臟導管腺癌（2024–2025）；GRCh38 Illumina BAM 公開於 NIST FTP <code>giab/data_somatic/HG008/</code>；NYGC High-Conf VCF 公開於 GCS <code>lancet2-paper/truths/HG008/</code>（Exome 189 筆含 24 Indel）</td>
+                <td><strong>100% 獨立（未進訓練）</strong></td>
+                <td>目前最易直接公開取得的無洩漏 GRCh38 跨癌種基準，可用 <code>samtools view -L</code> 僅串流外顯子區間。</td>
+              </tr>
+              <tr>
+                <td><strong>NYGC COLO829 / BL</strong></td>
+                <td>轉移性黑色素瘤（UV 突變特徵）；High-Conf Truth VCF 公開於 GCS <code>lancet2-paper/truths/COLO829/</code>（Exome 609 筆）；Illumina GRCh38 BAM 需 EGA <code>EGAD00001002142</code> 申請（ENA <code>PRJEB27698</code> 為 hg19）</td>
+                <td><strong>100% 獨立（未進訓練）</strong></td>
+                <td>突變負荷高且特徵截然不同；申請 EGA 後非常適合當第二個跨癌種獨立基準。</td>
+              </tr>
+              <tr>
+                <td><strong>CASTLE Hs578T</strong></td>
+                <td>乳癌（Park et al. 2025）；GitHub <code>CASTLE-Panel/castle</code> / PRJNA1086849</td>
+                <td><strong>論文指定 hold-out 細胞株</strong>（另 5 株有進訓練）</td>
+                <td>主要為 WGS 多平台資料，適合測試跨細胞株泛化能力。</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <div id="emptyState" class="empty-state">找不到符合條件的工具或參數，請更換關鍵字或切換回「全部」。</div>
+    </main>
+  </div>
+
+  <footer>
+    <span>Open WES Somatic Pipeline · Tool Parameters, Data Sources &amp; Pitfalls Reference</span>
+    <a href="index.html">回到三段消融與 SEQC2 實測報告</a>
+  </footer>
+
+  <script>
+    let activeCat = "all";
+    const sections = Array.from(document.querySelectorAll(".tool-section"));
+    const searchBox = document.getElementById("searchBox");
+    const emptyState = document.getElementById("emptyState");
+
+    function applyFilter() {
+      const q = searchBox.value.trim().toLowerCase();
+      let visible = 0;
+      sections.forEach(sec => {
+        const catOk = activeCat === "all" || sec.dataset.cat === activeCat;
+        const textOk = !q || sec.textContent.toLowerCase().includes(q);
+        const show = catOk && textOk;
+        sec.classList.toggle("hidden", !show);
+        if (show) visible++;
+      });
+      emptyState.style.display = visible === 0 ? "block" : "none";
+    }
+
+    document.querySelectorAll("[data-cat]").forEach(btn => {
+      if (btn.tagName !== "BUTTON") return;
+      btn.addEventListener("click", () => {
+        activeCat = btn.dataset.cat;
+        document.querySelectorAll("button[data-cat]").forEach(b => b.classList.toggle("active", b === btn));
+        applyFilter();
+      });
+    });
+
+    searchBox.addEventListener("input", applyFilter);
+
+    document.querySelectorAll(".copy-btn").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const target = document.getElementById(btn.dataset.copy);
+        if (!target) return;
+        try {
+          await navigator.clipboard.writeText(target.textContent);
+          const orig = btn.textContent;
+          btn.textContent = "已複製";
+          setTimeout(() => { btn.textContent = orig; }, 1500);
+        } catch { btn.textContent = "複製失敗"; }
+      });
+    });
+  </script>
+</body>
+</html>

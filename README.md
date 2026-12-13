@@ -3,6 +3,7 @@
 Modern, portable Nextflow DSL2 pipeline for paired Tumor-Normal WES somatic variant calling and caller benchmarking (**Mutect2** + **Strelka2** + **DeepSomatic**).
 
 **Interactive 3-Stage Ablation & SEQC2 All-Chr Benchmark Report**: [https://dionic.xyz/wes-pipeline/](https://dionic.xyz/wes-pipeline/)
+**Tool Parameters, Data Sources & Pitfalls Manual**: [https://dionic.xyz/wes-pipeline/tools.html](https://dionic.xyz/wes-pipeline/tools.html)
 
 Designed as a clean, public, zero-hardcoded-path evolution of ChaoLab's internal WES workflow:
 
