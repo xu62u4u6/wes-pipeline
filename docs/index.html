@@ -564,6 +564,63 @@
       </div>
 
       <div class="callout-clean">
+        <strong>方法學關鍵揭露：DeepSomatic 訓練區（non-chr1）vs 獨立未見過測試區（held-out chr1）</strong>
+        <p style="margin: 0.45rem 0 0.65rem;">
+          Google DeepSomatic WES 模型訓練集包含 <code class="inline">HCC1395</code> 的 <code class="inline">chr2–22, X, Y</code>，僅保留 <strong><code class="inline">chr1</code>（107 筆真值，4 筆 Indel）</strong>作為未見過測試區（hold-out）。下表將全染色體結果嚴格拆開檢驗，揭露訓練區膨脹幅度與無洩漏真實表現：
+        </p>
+        <div class="table-wrap" style="margin-top: 0.4rem;">
+          <table>
+            <thead>
+              <tr>
+                <th>策略</th>
+                <th class="num">未見過 chr1（無洩漏，107 真值）</th>
+                <th class="num">訓練區 non-chr1（756 真值）</th>
+                <th>解讀</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>1. 全舊原貌（merge DP≥30, 無 OB）</strong></td>
+                <td class="num">54 TP / 0 FP｜P 1.000 / R 0.505 / <strong>F1 0.671</strong></td>
+                <td class="num">333 TP / 2 FP｜P 0.994 / R 0.440 / <strong>F1 0.610</strong></td>
+                <td>無論是否 hold-out 皆漏抓近半真突變</td>
+              </tr>
+              <tr>
+                <td><strong>2a. 僅修工程與門檻（MuSE PASS）</strong></td>
+                <td class="num">77 TP / 1 FP｜P 0.987 / R 0.720 / <strong>F1 0.832</strong></td>
+                <td class="num">509 TP / 8 FP｜P 0.985 / R 0.673 / <strong>F1 0.800</strong></td>
+                <td>取消 DP≥30 一刀切在 chr1 立即救回 +23 TP</td>
+              </tr>
+              <tr>
+                <td><strong>2b. 舊版 Caller 天花板（MuSE T1-4）</strong></td>
+                <td class="num">83 TP / 5 FP｜P 0.943 / R 0.776 / <strong>F1 0.851</strong></td>
+                <td class="num">539 TP / 44 FP｜P 0.925 / R 0.713 / <strong>F1 0.805</strong></td>
+                <td>無洩漏 chr1 上表現穩健，但須維護 3 支舊工具</td>
+              </tr>
+              <tr>
+                <td><strong>Mutect2（GATK 4.6 + OB）</strong></td>
+                <td class="num">85 TP / 10 FP｜P 0.895 / R 0.794 / <strong>F1 0.842</strong></td>
+                <td class="num">565 TP / 111 FP｜P 0.836 / R 0.747 / <strong>F1 0.789</strong></td>
+                <td>單跑高召回但偽陽性較高</td>
+              </tr>
+              <tr class="row-highlight-ensemble">
+                <td><strong>3a. Mutect2 OB ∩ DeepSomatic</strong></td>
+                <td class="num">80 TP / 2 FP｜P 0.976 / R 0.748 / <strong>F1 0.847</strong></td>
+                <td class="num">548 TP / 3 FP｜P 0.995 / R 0.725 / <strong>F1 0.839</strong></td>
+                <td>無洩漏區仍維持 97.6% 高精準、僅 2 FP</td>
+              </tr>
+              <tr class="row-highlight-modern">
+                <td><strong>3b. DeepSomatic 1.11.0-gpu 單跑</strong></td>
+                <td class="num">85 TP / 6 FP｜P <strong>0.934</strong> / R 0.794 / <strong>F1 0.859</strong></td>
+                <td class="num">595 TP / 10 FP｜P <strong>0.983</strong> / R 0.787 / <strong>F1 0.874</strong></td>
+                <td><strong>無洩漏 chr1 仍居第 1（+0.188 勝全舊），但對 2b 領先由 +0.069 縮至 +0.008（FDR 1.7%→6.6%）</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="callout-clean">
         <strong>單項拆解驗證（Mutect2 方向偏差模型影響）</strong>：舊版 Mutect2 腳本註解提及 Read Orientation Artifacts Workflow，但實際指令遺漏 <code class="inline">--f1r2-tar-gz</code> 與 <code class="inline">LearnReadOrientationModel</code>。同一份未過濾 VCF 實測顯示，缺少 OB-model 會讓單跑 Mutect2 偽陽性暴增 <strong>2.4 倍（288 FP vs 121 FP，F1 0.731 vs 0.796）</strong>；在新鮮細胞株靠 2-caller 投票壓住大部分雜訊，但在 FFPE 氧化檢體上風險將顯著放大。
       </div>
     </section>
@@ -808,6 +865,7 @@
       <div class="method-box">
         <strong>基準測試方法透明度與已知限制</strong>
         <ul>
+          <li><strong>訓練集重疊與外推限制（重要）</strong>：Google DeepSomatic WES 模型在訓練時看過 <code class="inline">HCC1395</code> 的 <code class="inline">chr2–22</code>，僅保留 <code class="inline">chr1</code>（107 筆真值）作為 hold-out 測試。因此全染色體分數對 DeepSomatic 有高估現象（訓練區 FDR 1.7% vs 未見過 chr1 FDR 6.6%）；嚴謹跨癌種驗證應補充完全獨立的基準（如 NYGC <code class="inline">COLO829</code> 黑色素瘤）與真實臨床檢體復現。</li>
           <li><strong>官方真值來源</strong>：FDA SEQC2 HCC1395 / HCC1395BL（Fang et al., <em>Nature Biotechnology</em> 2021），高信心區間與 Exome v6 交集共 863 筆真值（825 SNV + 38 Indel）；腫瘤 BAM 達 <code class="inline">DP ≥ 15</code> 者共 687 筆（其中 15 筆為 <code class="inline">DP = 0</code>、64 筆 <code class="inline">DP &lt; 10</code>）。</li>
           <li><strong>未納入項目揭露</strong>：舊四工具中的 <code class="inline">Pindel</code>（僅 Indel）未於本次重跑；SEQC2 官方真值以短中長度 Indel 為主，若未來針對 >50 bp 中大型 Indel 仍建議獨立評估 Pindel 或 Manta。</li>
           <li><strong>單機實測耗時</strong>：DeepSomatic 1.11.0-gpu（RTX 2060 6 GB）約 11.0 分鐘、VarScan2（6 平行區塊）4.6 分鐘、MuSE（8 核）4.8 分鐘、Strelka2 5.6 分鐘、Mutect2 4.6（含 OB-model）21.2 分鐘。</li>

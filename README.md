@@ -119,7 +119,11 @@ Evaluated across all 22 autosomes + sex chromosomes on the exact same paired WES
 **Concordance vs. Full Legacy (Stage 1, 389 calls)**:
 - `DeepSomatic 1.11.0-gpu` retains **98.7% (384/389)** of legacy calls (100% verified TP, shared VAF **Pearson `r = 0.9959`, `R² = 0.9917`, MAD `0.023`**) and adds **296 verified true positives** (242 at `DP < 30` rescued from legacy's `DP >= 30` cutoff + 54 missed even at `DP >= 30`, including 14 Indels) with only 16 FPs.
 - `Mutect2 ∩ DeepSomatic` retains **96.4% (375/389)** of legacy calls (`R² = 0.9919`) and adds **253 verified true positives** (including 13 Indels) with only **5 FPs** exome-wide.
-- See the interactive 3-stage ablation charts and VAF scatter plot at [dionic.xyz/wes-pipeline](https://dionic.xyz/wes-pipeline/).
+**Methodological Disclosure — DeepSomatic Training Overlap (`chr1` Hold-Out vs. `non-chr1`)**:
+- Google's DeepSomatic WES model trained on `HCC1395` `chr2–22, X, Y` and held out **`chr1`** as the unseen evaluation chromosome (`107` truth variants, `4` Indels). Splitting the benchmark reveals genuine training-chromosome inflation alongside true unseen performance:
+  - **Held-out `chr1` (107 truth, zero leakage)**: Full Legacy `F1 = 0.671` (`54 TP / 0 FP`), Legacy Callers + Norm `2a` `0.832` (`77 TP / 1 FP`), Legacy Callers Ceiling `2b` `0.851` (`83 TP / 5 FP`), `Mutect2 OB ∩ DeepSomatic` `0.847` (`80 TP / 2 FP`, `P = 0.976`), **`DeepSomatic 1.11.0-gpu` `0.859`** (`85 TP / 6 FP`, `P = 0.934`).
+  - **Training chromosomes `non-chr1` (756 truth)**: DeepSomatic FDR is `1.7%` (`10/605`, `F1 = 0.874`) vs. `6.6%` (`6/91`, `F1 = 0.859`) on unseen `chr1`. On unseen `chr1`, single-caller DeepSomatic still ranks #1 (`+0.188 F1` over Full Legacy), but its margin over modernized 3-caller Legacy (`2b`) narrows from `+0.069` to `+0.008`.
+- See the interactive 3-stage ablation charts, `chr1` hold-out table, and VAF scatter plot at [dionic.xyz/wes-pipeline](https://dionic.xyz/wes-pipeline/).
 
 ## Containers Used (Public)
 
