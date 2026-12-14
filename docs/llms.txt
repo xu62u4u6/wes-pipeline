@@ -1,4 +1,4 @@
-# Open WES Somatic Pipeline — SEQC2 Benchmark & Tool Reference Manual
+# WES Pipeline — Somatic WES SEQC2 Benchmark & Tool Reference Manual
 
 > Reproducible Nextflow + Docker whole-exome sequencing (WES) somatic variant calling pipeline and empirical benchmark comparing legacy Shell workflows (Mutect2 no-OB + MuSE + VarScan2 + `merge_filter_vcf.py`) against modern 2026 containerized pipelines (fastp, bwa-mem2, samtools, DeepSomatic 1.11.0-gpu, GATK 4.6 Mutect2 with LearnReadOrientationModel, Strelka2, bcftools norm, pymaftools 0.6.0).
 

@@ -3,22 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>WES 體細胞突變分析：舊版與新版流程實測對照 | Open WES</title>
+<title>WES 體細胞突變流程比較：舊版 Shell vs 新版 Nextflow | WES Pipeline</title>
 <meta name="description" content="以 FDA SEQC2 HCC1395/BL 公開基準（863 筆真實突變）實測對照舊版 Shell 與 2026 Nextflow 容器 WES 體細胞突變流程：DeepSomatic 1.11.0-gpu（F1 0.872）、Mutect2 方向過濾、Strelka2、MuSE、VarScan2 15 組策略與 chr1 未見染色體透明揭露。">
 <link rel="canonical" href="https://dionic.xyz/wes-pipeline/">
 <link rel="alternate" type="text/plain" href="https://dionic.xyz/wes-pipeline/llms.txt" title="LLM-readable benchmark summary">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Dion (dionic.xyz)">
-<meta property="og:title" content="WES 體細胞突變分析：舊版與新版流程實測對照 | Open WES">
+<meta property="og:title" content="WES 體細胞突變流程比較：舊版 Shell vs 新版 Nextflow | WES Pipeline">
 <meta property="og:description" content="同一組 FDA SEQC2 外顯子資料，比較舊版 Shell 與新版 Nextflow 容器流程：真實突變增加 62%–76%、Indel 翻倍、精準度維持 97.7%–99.2%，含 chr1 獨立測試揭露。">
 <meta property="og:url" content="https://dionic.xyz/wes-pipeline/">
 <meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="WES 體細胞突變分析：舊版與新版流程實測對照 | Open WES">
+<meta name="twitter:title" content="WES 體細胞突變流程比較：舊版 Shell vs 新版 Nextflow | WES Pipeline">
 <meta name="twitter:description" content="FDA SEQC2 5 工具 × 15 組策略 WES 實測：DeepSomatic GPU F1 0.872、Mutect2 OB-model 誤報降 58%、含 chr1 獨立拆解。">
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-YX28ST40BE"></script>
 <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','G-YX28ST40BE');</script>
 <script type="application/ld+json">
-{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","@id":"https://dionic.xyz/wes-pipeline/#article","headline":"WES 體細胞突變分析：舊版與新版流程實測對照","description":"以 FDA SEQC2 HCC1395/BL 公開標準答案實測舊版 Shell 與 2026 Nextflow 容器 WES 體細胞突變流程，包含三段升級、VAF 一致性、chr1 未見資料檢驗與 5 支工具 15 組策略比較。","url":"https://dionic.xyz/wes-pipeline/","inLanguage":"zh-Hant-TW","author":{"@type":"Person","@id":"https://dionic.xyz/#person","name":"Dion","alternateName":"Ding-Yang Liu","url":"https://dionic.xyz/"},"isPartOf":{"@type":"WebSite","@id":"https://dionic.xyz/#website","name":"Dion (dionic.xyz)","url":"https://dionic.xyz/"},"about":["Whole Exome Sequencing","Somatic Variant Calling","DeepSomatic","GATK Mutect2","SEQC2 HCC1395","Nextflow"],"codeRepository":"https://github.com/xu62u4u6/wes-pipeline"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"dionic.xyz","item":"https://dionic.xyz/"},{"@type":"ListItem","position":2,"name":"Tools 目錄","item":"https://dionic.xyz/tools"},{"@type":"ListItem","position":3,"name":"Open WES Pipeline","item":"https://dionic.xyz/wes-pipeline/"}]},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"新版 WES 流程相較舊版提升多少？","acceptedAnswer":{"@type":"Answer","text":"在 FDA SEQC2 HCC1395/BL 863 筆真實突變基準上，舊版流程 F1 為 0.618（387 真 / 2 誤、Indel 10/38）；改用新版 DeepSomatic 1.11.0-gpu 單跑 F1 達 0.872（680 真 / 16 誤、Indel 24/38），Mutect2 與 DeepSomatic 取交集 F1 為 0.840（628 真 / 5 誤、精準度 99.2%）。"}},{"@type":"Question","name":"DeepSomatic 是否在 SEQC2 HCC1395 上訓練過？","acceptedAnswer":{"@type":"Answer","text":"DeepSomatic 的 WES 模型訓練涵蓋 HCC1395 第 2 至 22 號與性染色體，僅第 1 號染色體（chr1，107 筆真實突變）完全未參與訓練。單看 chr1，DeepSomatic F1 仍為 0.859（85 真 / 6 誤，誤報占比 6.6%），Mutect2 ∩ DeepSomatic 精準度達 97.6%（80 真 / 2 誤）。"}}]}]}
+{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","@id":"https://dionic.xyz/wes-pipeline/#article","headline":"WES 體細胞突變分析：舊版與新版流程實測對照","description":"以 FDA SEQC2 HCC1395/BL 公開標準答案實測舊版 Shell 與 2026 Nextflow 容器 WES 體細胞突變流程，包含三段升級、VAF 一致性、chr1 未見資料檢驗與 5 支工具 15 組策略比較。","url":"https://dionic.xyz/wes-pipeline/","inLanguage":"zh-Hant-TW","author":{"@type":"Person","@id":"https://dionic.xyz/#person","name":"Dion","alternateName":"Ding-Yang Liu","url":"https://dionic.xyz/"},"isPartOf":{"@type":"WebSite","@id":"https://dionic.xyz/#website","name":"Dion (dionic.xyz)","url":"https://dionic.xyz/"},"about":["Whole Exome Sequencing","Somatic Variant Calling","DeepSomatic","GATK Mutect2","SEQC2 HCC1395","Nextflow"],"codeRepository":"https://github.com/xu62u4u6/wes-pipeline"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"dionic.xyz","item":"https://dionic.xyz/"},{"@type":"ListItem","position":2,"name":"Tools 目錄","item":"https://dionic.xyz/tools"},{"@type":"ListItem","position":3,"name":"WES Pipeline","item":"https://dionic.xyz/wes-pipeline/"}]},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"新版 WES 流程相較舊版提升多少？","acceptedAnswer":{"@type":"Answer","text":"在 FDA SEQC2 HCC1395/BL 863 筆真實突變基準上，舊版流程 F1 為 0.618（387 真 / 2 誤、Indel 10/38）；改用新版 DeepSomatic 1.11.0-gpu 單跑 F1 達 0.872（680 真 / 16 誤、Indel 24/38），Mutect2 與 DeepSomatic 取交集 F1 為 0.840（628 真 / 5 誤、精準度 99.2%）。"}},{"@type":"Question","name":"DeepSomatic 是否在 SEQC2 HCC1395 上訓練過？","acceptedAnswer":{"@type":"Answer","text":"DeepSomatic 的 WES 模型訓練涵蓋 HCC1395 第 2 至 22 號與性染色體，僅第 1 號染色體（chr1，107 筆真實突變）完全未參與訓練。單看 chr1，DeepSomatic F1 仍為 0.859（85 真 / 6 誤，誤報占比 6.6%），Mutect2 ∩ DeepSomatic 精準度達 97.6%（80 真 / 2 誤）。"}}]}]}
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -27,30 +27,31 @@
 <script defer src="app.js"></script>
 </head>
 <body>
-<nav class="eco-bar" aria-label="dionic.xyz 站點生態系"><div class="wrap"><a class="eco-home" href="https://dionic.xyz/" title="回到 dionic.xyz 主站"><span class="eco-br">&lt;</span><span class="eco-name">Dion</span><span class="eco-br">/&gt;</span><span class="eco-domain">dionic.xyz</span></a><span class="eco-sep" aria-hidden="true">|</span><a href="https://dionic.xyz/tools/">Tools 目錄</a><a href="https://dionic.xyz/pymaftools/">pymaftools</a><a href="https://dionic.xyz/wes-pipeline/" aria-current="page">WES Pipeline</a><a href="https://dionic.xyz/bioinfo-agent-guide/">Agent Guide</a></div></nav>
+<nav class="eco-bar" aria-label="dionic.xyz 站點生態系"><div class="wrap"><a class="eco-home" href="https://dionic.xyz/" title="回到 dionic.xyz 主站"><span class="eco-br">&lt;</span><span class="eco-name">Dion</span><span class="eco-br">/&gt;</span><span class="eco-domain">dionic.xyz</span></a><div class="eco-links"><a href="https://dionic.xyz/tools/">全部工具</a><a class="eco-sib" href="https://dionic.xyz/pymaftools/">pymaftools</a><a class="eco-sib" href="https://dionic.xyz/wes-pipeline/" aria-current="page">WES Pipeline</a><a class="eco-sib" href="https://dionic.xyz/bioinfo-agent-guide/">Agent Guide</a></div></div></nav>
 <header><nav class="wrap">
-<a class="brand" href="index.html"><svg aria-hidden="true" viewBox="0 0 40 32" width="40" height="32" stroke="currentColor" stroke-width="4"><path d="M0 4h15m5 0h12M5 12h21m5 0h9M0 20h9m5 0h18M7 28h12m5 0h13"/><path stroke="#57d8c5" d="M10 4h5m-5 8h5m-1 8h5m-5 8h5"/></svg>Open WES<span>Somatic Pipeline</span></a>
+<a class="brand" href="index.html"><svg aria-hidden="true" viewBox="0 0 40 32" width="34" height="27" stroke="currentColor" stroke-width="4"><path d="M0 4h15m5 0h12M5 12h21m5 0h9M0 20h9m5 0h18M7 28h12m5 0h13"/><path stroke="#57d8c5" d="M10 4h5m-5 8h5m-1 8h5m-5 8h5"/></svg>WES Pipeline<span>Somatic</span></a>
 <a href="index.html" aria-current="page">實測報告</a>
 <a href="tools.html" >工具手冊</a>
 <a class="git" href="https://github.com/xu62u4u6/wes-pipeline">GitHub <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 13 13 3M4 3h9v9"/></svg></a>
 </nav></header>
 <main>
 <div class="intro"><div class="wrap opening">
-<div><h1 aria-label="WES 體細胞突變分析：舊版與新版流程實測對照">WES 體細胞突變分析<span>舊版與新版流程實測對照</span></h1>
-<p>同一組 FDA SEQC2 乳癌配對外顯子資料，分別用舊版 Shell 和 2026 年的 Nextflow 容器流程分析。舊版的深度門檻較嚴，只誤報 2 筆，卻漏掉一半以上的真實突變。</p>
-<p>換成新版後，<strong>找到的真實突變增加 62%–76%</strong>，插入與缺失突變（Indel）多了一倍以上，精準度仍有 <span style="white-space:nowrap">97.7%–99.2%</span>。</p>
+<div><h1 aria-label="WES 體細胞突變流程比較：舊版與新版實測對照">WES 體細胞突變流程比較<span>舊版 Shell vs 新版 Nextflow</span></h1>
+<p>以 FDA SEQC2 乳癌外顯子標準答案（863 筆真實突變）實測：換成新版流程後，<strong>多找回 62%–76% 真實突變、Indel 翻倍</strong>，精準度維持 <span style="white-space:nowrap">97.7%–99.2%</span>。</p>
 </div>
-<figure class="matrix"><figcaption>DeepSomatic 檢出 863 筆真實突變 <b>680 / 863</b></figcaption>
-<div class="prop-bar" role="img" aria-label="863 筆真實突變中，兩版共有 384 筆（44.5%）、新版多抓 296 筆（34.3%）、未檢出 183 筆（21.2%）">
-<span class="prop-seg shared" style="width:44.5%">44.5%</span>
-<span class="prop-seg added" style="width:34.3%">+34.3%</span>
-<span class="prop-seg missed" style="width:21.2%">21.2%</span>
+<figure class="matrix"><figcaption>真實突變檢出對比 <span>SEQC2 863 筆</span></figcaption>
+<div class="cmp-row">
+<div class="cmp-meta"><strong>舊版 Shell</strong><b>387 筆 (44.8%)</b></div>
+<div class="cmp-track"><div class="cmp-fill old" style="width:44.8%"></div></div>
 </div>
-<div class="keys"><span>新舊共有</span><span>新版多抓</span><span>未檢出</span></div>
-<div class="prop-stats">
-<div class="prop-stat"><strong>384 筆</strong>保留舊版 98.7% 真實突變</div>
-<div class="prop-stat added"><strong>+296 筆</strong>含 14 筆 Indel，多出 76%</div>
-<div class="prop-stat missed"><strong>183 筆</strong>多為低覆蓋區（DP&lt;15）</div>
+<div class="cmp-row new">
+<div class="cmp-meta"><strong>新版 DeepSomatic</strong><b>680 筆 (78.8%)</b></div>
+<div class="cmp-track"><div class="cmp-fill new" style="width:78.8%"></div></div>
+</div>
+<div class="cmp-foot">
+<span>保留舊版 <strong>98.7%</strong></span>
+<span>Indel <strong>10 → 24 筆</strong></span>
+<span>誤報僅 <strong>16 筆</strong></span>
 </div>
 </figure></div></div>
 <div class="wrap">

@@ -3,22 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>流程工具、參數與資料來源手冊 | Open WES</title>
+<title>流程工具、參數與資料來源手冊 | WES Pipeline</title>
 <meta name="description" content="WES 體細胞突變分析四階段工具、參數與資料來源手冊：涵蓋 Trimmomatic/fastp、BWA-MEM/bwa-mem2、Picard/samtools、BQSR、DeepSomatic、Mutect2、Strelka2、MuSE、VarScan2、Pindel、bcftools norm、pymaftools 0.6.0、vcf2maf/VEP 與 GRCh38/SEQC2/HG008/COLO829 公開基準。">
 <link rel="canonical" href="https://dionic.xyz/wes-pipeline/tools.html">
 <link rel="alternate" type="text/plain" href="https://dionic.xyz/wes-pipeline/llms.txt" title="LLM-readable benchmark summary">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Dion (dionic.xyz)">
-<meta property="og:title" content="流程工具、參數與資料來源手冊 | Open WES">
+<meta property="og:title" content="流程工具、參數與資料來源手冊 | WES Pipeline">
 <meta property="og:description" content="完整整理新舊版 WES 流程 17 支生資工具的官方來源、關鍵參數、執行指令與實務避坑筆記，附公開 GRCh38 參考檔與癌症黃金基準下載索引。">
 <meta property="og:url" content="https://dionic.xyz/wes-pipeline/tools.html">
 <meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="流程工具、參數與資料來源手冊 | Open WES">
+<meta name="twitter:title" content="流程工具、參數與資料來源手冊 | WES Pipeline">
 <meta name="twitter:description" content="四階段 WES 體細胞突變工具參數與公開基準手冊（fastp、bwa-mem2、DeepSomatic、Mutect2、pymaftools、SEQC2/HG008/COLO829）。">
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-YX28ST40BE"></script>
 <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','G-YX28ST40BE');</script>
 <script type="application/ld+json">
-{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","@id":"https://dionic.xyz/wes-pipeline/tools.html#manual","headline":"WES 流程工具、參數與資料來源手冊","description":"四階段 WES 體細胞突變分析工具手冊：前處理比對、6 支體細胞偵測工具、正規化合併與 VEP 註解，以及 GRCh38 參考檔與 SEQC2/HG008/COLO829 黃金基準來源。","url":"https://dionic.xyz/wes-pipeline/tools.html","inLanguage":"zh-Hant-TW","author":{"@type":"Person","@id":"https://dionic.xyz/#person","name":"Dion","alternateName":"Ding-Yang Liu","url":"https://dionic.xyz/"},"isPartOf":{"@type":"WebSite","@id":"https://dionic.xyz/#website","name":"Dion (dionic.xyz)","url":"https://dionic.xyz/"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"dionic.xyz","item":"https://dionic.xyz/"},{"@type":"ListItem","position":2,"name":"Open WES Pipeline","item":"https://dionic.xyz/wes-pipeline/"},{"@type":"ListItem","position":3,"name":"工具與參數手冊","item":"https://dionic.xyz/wes-pipeline/tools.html"}]}]}
+{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","@id":"https://dionic.xyz/wes-pipeline/tools.html#manual","headline":"WES 流程工具、參數與資料來源手冊","description":"四階段 WES 體細胞突變分析工具手冊：前處理比對、6 支體細胞偵測工具、正規化合併與 VEP 註解，以及 GRCh38 參考檔與 SEQC2/HG008/COLO829 黃金基準來源。","url":"https://dionic.xyz/wes-pipeline/tools.html","inLanguage":"zh-Hant-TW","author":{"@type":"Person","@id":"https://dionic.xyz/#person","name":"Dion","alternateName":"Ding-Yang Liu","url":"https://dionic.xyz/"},"isPartOf":{"@type":"WebSite","@id":"https://dionic.xyz/#website","name":"Dion (dionic.xyz)","url":"https://dionic.xyz/"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"dionic.xyz","item":"https://dionic.xyz/"},{"@type":"ListItem","position":2,"name":"WES Pipeline","item":"https://dionic.xyz/wes-pipeline/"},{"@type":"ListItem","position":3,"name":"工具與參數手冊","item":"https://dionic.xyz/wes-pipeline/tools.html"}]}]}
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -28,9 +28,9 @@
 <script defer src="app.js"></script>
 </head>
 <body>
-<nav class="eco-bar" aria-label="dionic.xyz 站點生態系"><div class="wrap"><a class="eco-home" href="https://dionic.xyz/" title="回到 dionic.xyz 主站"><span class="eco-br">&lt;</span><span class="eco-name">Dion</span><span class="eco-br">/&gt;</span><span class="eco-domain">dionic.xyz</span></a><span class="eco-sep" aria-hidden="true">|</span><a href="https://dionic.xyz/tools/">Tools 目錄</a><a href="https://dionic.xyz/pymaftools/">pymaftools</a><a href="https://dionic.xyz/wes-pipeline/" aria-current="page">WES Pipeline</a><a href="https://dionic.xyz/bioinfo-agent-guide/">Agent Guide</a></div></nav>
+<nav class="eco-bar" aria-label="dionic.xyz 站點生態系"><div class="wrap"><a class="eco-home" href="https://dionic.xyz/" title="回到 dionic.xyz 主站"><span class="eco-br">&lt;</span><span class="eco-name">Dion</span><span class="eco-br">/&gt;</span><span class="eco-domain">dionic.xyz</span></a><div class="eco-links"><a href="https://dionic.xyz/tools/">全部工具</a><a class="eco-sib" href="https://dionic.xyz/pymaftools/">pymaftools</a><a class="eco-sib" href="https://dionic.xyz/wes-pipeline/" aria-current="page">WES Pipeline</a><a class="eco-sib" href="https://dionic.xyz/bioinfo-agent-guide/">Agent Guide</a></div></div></nav>
 <header><nav class="wrap">
-<a class="brand" href="index.html"><svg aria-hidden="true" viewBox="0 0 40 32" width="40" height="32" stroke="currentColor" stroke-width="4"><path d="M0 4h15m5 0h12M5 12h21m5 0h9M0 20h9m5 0h18M7 28h12m5 0h13"/><path stroke="#57d8c5" d="M10 4h5m-5 8h5m-1 8h5m-5 8h5"/></svg>Open WES<span>Somatic Pipeline</span></a>
+<a class="brand" href="index.html"><svg aria-hidden="true" viewBox="0 0 40 32" width="34" height="27" stroke="currentColor" stroke-width="4"><path d="M0 4h15m5 0h12M5 12h21m5 0h9M0 20h9m5 0h18M7 28h12m5 0h13"/><path stroke="#57d8c5" d="M10 4h5m-5 8h5m-1 8h5m-5 8h5"/></svg>WES Pipeline<span>Somatic</span></a>
 <a href="index.html" >實測報告</a>
 <a href="tools.html" aria-current="page">工具手冊</a>
 <a class="git" href="https://github.com/xu62u4u6/wes-pipeline">GitHub <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 13 13 3M4 3h9v9"/></svg></a>
