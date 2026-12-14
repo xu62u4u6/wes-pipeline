@@ -21,6 +21,7 @@
 {"@context":"https://schema.org","@graph":[{"@type":"TechArticle","@id":"https://dionic.xyz/wes-pipeline/tools.html#manual","headline":"WES 流程工具、參數與資料來源手冊","description":"四階段 WES 體細胞突變分析工具手冊：前處理比對、6 支體細胞偵測工具、正規化合併與 VEP 註解，以及 GRCh38 參考檔與 SEQC2/HG008/COLO829 黃金基準來源。","url":"https://dionic.xyz/wes-pipeline/tools.html","inLanguage":"zh-Hant-TW","author":{"@type":"Person","@id":"https://dionic.xyz/#person","name":"Dion","alternateName":"Ding-Yang Liu","url":"https://dionic.xyz/"},"isPartOf":{"@type":"WebSite","@id":"https://dionic.xyz/#website","name":"Dion (dionic.xyz)","url":"https://dionic.xyz/"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"dionic.xyz","item":"https://dionic.xyz/"},{"@type":"ListItem","position":2,"name":"Open WES Pipeline","item":"https://dionic.xyz/wes-pipeline/"},{"@type":"ListItem","position":3,"name":"工具與參數手冊","item":"https://dionic.xyz/wes-pipeline/tools.html"}]}]}
 </script>
 <link rel="stylesheet" href="styles.css">
+<script defer src="formats.js"></script>
 <script defer src="app.js"></script>
 </head>
 <body>
@@ -168,6 +169,7 @@ gatk ApplyBQSR -R ref.fa -I T.bam -bqsr T.table -O T.recal.bam</code></pre></div
 <tr><td data-label="工具">MuSE 2.1.2</td><td data-label="核心方法">演化馬可夫替換模型（PASS + Tier1–5）</td><td data-label="支援類型">僅 SNV</td><td data-label="需要額外參考檔">dbsnp138.vcf.gz（含 .tbi）</td><td data-label="SEQC2 全外顯子實測（耗時）">PASS F1 0.758 / 10 FP；T1-4 F1 0.745（4.8 分鐘）</td><td data-label="定位與特色">舊版投票工具之一，PASS 誤報少，但不偵測 Indel</td></tr>
 <tr><td data-label="工具">VarScan 2.4.6</td><td data-label="核心方法">逐位點 Fisher 精確檢定</td><td data-label="支援類型">SNV + Indel</td><td data-label="需要額外參考檔">無（接 samtools mpileup）</td><td data-label="SEQC2 全外顯子實測（耗時）">Somatic.hc F1 0.719 / 119 FP（Indel F1 0.395；4.6 分鐘）</td><td data-label="定位與特色">舊版投票主力之一；規則透明，Indel 精準度較弱</td></tr>
 <tr><td data-label="工具">Pindel</td><td data-label="核心方法">Split-read 斷點重組</td><td data-label="支援類型">僅 Indel / 中大型結構變異</td><td data-label="需要額外參考檔">無（需 config 指定片段長度）</td><td data-label="SEQC2 全外顯子實測（耗時）">本次未重跑（SEQC2 以短 Indel 為主）</td><td data-label="定位與特色">舊版專責中大型 Indel 偵測；須留意片段長度設定與過濾門檻</td></tr></tbody></table>
+<div id="sameLocusDemo" class="locus-box" aria-live="polite"></div>
 <details class="entry" id="deepsomatic">
 <summary>DeepSomatic 1.11.0</summary>
 <p>把腫瘤與配對正常樣本的讀段轉成影像張量，再以深度學習模型判斷 SNV 與 Indel。</p>
@@ -178,7 +180,8 @@ gatk ApplyBQSR -R ref.fa -I T.bam -bqsr T.table -O T.recal.bam</code></pre></div
 <tr><td data-label="參數">--regions</td><td data-label="本流程設定">target.bed（3 欄 BED）</td><td data-label="用途與設定理由">限制只在捕獲外顯子區間推論，省下 &gt;95% 時間。</td></tr>
 <tr><td data-label="參數">--num_shards</td><td data-label="本流程設定">task.cpus</td><td data-label="用途與設定理由">第一階段 make_examples 的 CPU 平行分片數。</td></tr>
 <tr><td data-label="參數">--call_variants_extra_args</td><td data-label="本流程設定">"batch_size=256,writer_threads=2"</td><td data-label="用途與設定理由">6 GB 顯示卡需調整批次大小。預設 batch_size=1024 + 16 writer threads 會在 RTX 2060 上耗盡記憶體。</td></tr>
-<tr><td data-label="參數">--intermediate_results_dir</td><td data-label="本流程設定">"$PWD/tmp_ds"（絕對路徑）</td><td data-label="用途與設定理由">存放階段間 tfrecord 暫存檔，跑完即可刪除。</td></tr></tbody></table>
+<tr><td data-label="參數">--intermediate_results_dir</td><td data-label="本流程設定">"$PWD/tmp_ds"（絕對路徑）</td><td data-label="用途與設定理由">存放階段間 tfrecord 暫存檔，跑完即可刪除。</td></tr>
+<tr><td data-label="參數">--vcf_stats_report / --runtime_report</td><td data-label="本流程設定">選配（預設關閉）</td><td data-label="用途與設定理由">啟用後可產出單頁互動 HTML 統計報告（變異類型、QUAL、DP、VAF、Ti/Tv）與各區段耗時分析。</td></tr></tbody></table>
 <h3>執行範例</h3><div class="command"><button type="button" class="copy">複製指令</button><pre><code>docker run --rm --gpus all \
   -v /usr/lib/wsl:/usr/lib/wsl:ro \
   -e LD_LIBRARY_PATH=/usr/lib/wsl/lib:/usr/local/nvidia/lib:/usr/local/nvidia/lib64 \
