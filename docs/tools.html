@@ -23,9 +23,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css">
-<script defer src="formats.js"></script>
-<script defer src="app.js"></script>
+<link rel="stylesheet" href="styles.css?v=3">
+<script defer src="formats.js?v=3"></script>
+<script defer src="app.js?v=3"></script>
 </head>
 <body>
 <nav class="eco-bar" aria-label="dionic.xyz 站點生態系"><div class="wrap"><a class="eco-home" href="https://dionic.xyz/" title="回到 dionic.xyz 主站"><span class="eco-br">&lt;</span><span class="eco-name">Dion</span><span class="eco-br">/&gt;</span><span class="eco-domain">dionic.xyz</span></a><div class="eco-links"><a href="https://dionic.xyz/tools/">全部工具</a><a class="eco-sib" href="https://dionic.xyz/pymaftools/">pymaftools</a><a class="eco-sib" href="https://dionic.xyz/wes-pipeline/" aria-current="page">WES Pipeline</a><a class="eco-sib" href="https://dionic.xyz/bioinfo-agent-guide/">Agent Guide</a></div></div></nav>
@@ -207,7 +207,7 @@ gatk ApplyBQSR -R ref.fa -I T.bam -bqsr T.table -O T.recal.bam</code></pre></div
     --num_shards=8 \
     --call_variants_extra_args="batch_size=256,writer_threads=2" \
     --intermediate_results_dir=/work/tmp_ds</code></pre></div>
-<h3>實務注意事項</h3><p>WSL2 需掛載 /usr/lib/wsl，並將其 lib 放在 LD_LIBRARY_PATH 最前面，避免 cuda-compat-12-3 遮蔽驅動。RTX 2060 實測可用約 4 GB，需調低批次大小。暫存目錄請用絕對路徑。HCC1395 只有 chr1 未用於訓練，誤報占比 6.6%，其餘為 1.7%。</p>
+<h3>實務注意事項</h3><p>WSL2 需掛載 /usr/lib/wsl，並將其 lib 放在 LD_LIBRARY_PATH 最前面，避免 cuda-compat-12-3 遮蔽驅動。RTX 2060 實測可用約 4 GB，需調低批次大小。暫存目錄請用絕對路徑。HCC1395 只有 chr1 未用於訓練，誤報占比 6.6%，其餘為 1.7%。此外 DeepSomatic 採固定約 221 bp pileup 視窗，僅專攻 &lt;50 bp 短變異；若目標包含 &ge;50 bp 中大型 Indel 或 ITD（如 <code>FLT3-ITD</code>），請另搭配 <a href="#pindel">Pindel</a>／Manta／ScanITD 分軌偵測（<a href="index.html#faq">詳見報告 FAQ</a>）。</p>
 </details>
 <details class="entry" id="mutect2">
 <summary>Mutect2 4.1 與 4.6.1.0</summary>
@@ -291,7 +291,7 @@ varscan processSomatic sample.indel.vcf --min-tumor-freq 0.05</code></pre></div>
 <tr><td data-label="參數">-T</td><td data-label="作用">執行緒數</td></tr>
 <tr><td data-label="參數">-o</td><td data-label="作用">輸出檔前綴</td></tr></tbody></table>
 <h3>執行範例</h3><div class="command"><button type="button" class="copy">複製指令</button><pre><code>pindel -f ref.fa -i config.txt -c ALL -T 8 -o sample</code></pre></div>
-<h3>實務注意事項</h3><p>依每批 BAM 估算片段長度，避免一律填 250。逐樣本保留 somatic_indelfilter.pl 設定。此次基準以短 Indel 為主，未重跑 Pindel。</p>
+<h3>實務注意事項</h3><p>依每批 BAM 估算片段長度，避免一律填 250；逐樣本保留 <code>somatic_indelfilter.pl</code> 設定。Pindel 以 split-read 重組見長，專補 DeepSomatic／Mutect2 難以覆蓋的 &ge;50 bp 中大型 Indel 與串聯重複（如 <code>FLT3-ITD</code>）；現代替代方案可評估 Manta、ScanITD 或 SvABA，建議與短變異分軌輸出，勿直接混入短 Indel 精確交集。此次 SEQC2 基準以短 Indel 為主，未重跑 Pindel。</p>
 </details>
 
 </section>
@@ -314,7 +314,7 @@ varscan processSomatic sample.indel.vcf --min-tumor-freq 0.05</code></pre></div>
 <h3>執行範例</h3><div class="command"><button type="button" class="copy">複製指令</button><pre><code>bcftools norm -f GRCh38.d1.vd1.fa -m -any --check-ref w raw.vcf.gz \
   | bcftools sort -Oz -o canonical.vcf.gz
 bcftools index -t canonical.vcf.gz</code></pre></div>
-<h3>實務注意事項</h3><p>相同 Indel 的座標可能相差 1–5 bp，直接合併會漏掉交集。這個容器未附獨立 tabix，可用 bcftools index -t。</p>
+<h3>實務注意事項</h3><p>重複序列區內同一個 Indel 在不同工具的座標可能相差 1–5 bp，直接合併會漏掉共識票。<code>bcftools norm -f -m -any</code> 實作 Tan et al. (2015) 的最精簡＋最左對齊唯一表示法，合併前必跑；若做論文級複雜 Indel 基準評測，GA4GH 建議以 <code>rtg vcfeval --squash-ploidy</code> 判定局部單倍型等價（&lt;50 bp），&ge;50 bp 大 Indel／ITD 則改用 <code>Truvari</code>（<a href="index.html#faq">詳見報告 FAQ</a>）。本容器未附獨立 tabix，可用 <code>bcftools index -t</code>。</p>
 </details>
 <details class="entry" id="merge">
 <summary>merge_filter_vcf.py</summary>

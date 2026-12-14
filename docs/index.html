@@ -23,8 +23,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=2">
-<script defer src="app.js?v=2"></script>
+<link rel="stylesheet" href="styles.css?v=3">
+<script defer src="app.js?v=3"></script>
 </head>
 <body>
 <nav class="eco-bar" aria-label="dionic.xyz 站點生態系"><div class="wrap"><a class="eco-home" href="https://dionic.xyz/" title="回到 dionic.xyz 主站"><span class="eco-br">&lt;</span><span class="eco-name">Dion</span><span class="eco-br">/&gt;</span><span class="eco-domain">dionic.xyz</span></a><div class="eco-links"><a href="https://dionic.xyz/tools/">全部工具</a><a class="eco-sib" href="https://dionic.xyz/pymaftools/">pymaftools</a><a class="eco-sib" href="https://dionic.xyz/wes-pipeline/" aria-current="page">WES Pipeline</a><a class="eco-sib" href="https://dionic.xyz/bioinfo-agent-guide/">Agent Guide</a></div></div></nav>
@@ -117,6 +117,7 @@
 <li><strong>chr1 獨立 Indel 樣本數不足（僅 4 筆）</strong>：<code>chr1</code> 足以觀察 SNV 泛化趨勢（103 筆），但無法單靠 4 筆 Indel 推論深度學習模型在不同癌種的 Indel 表現。</li>
 <li><strong>單一細胞株樣本（n = 1）</strong>：SEQC2 HCC1395 為乳癌細胞株；評估跨癌種泛化力需搭配完全未進訓練的獨立基準（如 <a href="tools.html#datasources">HG008 胰臟癌（24 Indel）與 COLO829 黑色素瘤</a>）及真實臨床檢體復現。</li>
 <li><strong>比對器與 BQSR 影響未在此表獨立測試</strong>：本報告固定官方 BAM 以嚴格隔離 <code>bam_to_vcf</code> 變因，前置 <code>fastp</code>／<code>bwa-mem2</code>／略過 BQSR 屬於演算法等價加速與工程重構。</li>
+<li><strong>&ge;50 bp 中大型 Indel 與 ITD（如 <code>FLT3-ITD</code>）需分軌偵測</strong>：DeepSomatic 的固定 pileup 視窗（約 221 bp）專攻 &lt;50 bp 短變異；中長型串聯重複與結構變異仍須搭配 <a href="tools.html#pindel">Pindel</a>／Manta／ScanITD 分開輸出，不宜混入小變異精確交集。</li>
 </ul>
 </section>
 <section id="decision">
@@ -148,6 +149,41 @@
 <div id="bars"></div>
 <h3>15 組策略完整總表</h3><p>點選欄名排序。TP 正確檢出、FP 誤報、P 精準度、R 召回率，Call_R 僅計入深度 ≥ 15× 的 687 筆真實突變。</p>
 <table id="results"><thead></thead><tbody></tbody></table>
+</div></details>
+<details class="appendix" id="faq">
+<summary><span>常見方法論問答：Indel 合併 · ITD 邊界 · 評測基準</span><span class="appendix-badge">5 題實務與論文 Q&amp;A</span></summary>
+<div class="appendix-body">
+<p>整理自實際重跑與審查過程中反覆追問的關鍵方法論細節，涵蓋演算法定義、文獻標準與臨床實務取捨。</p>
+<details class="entry faq-q" open>
+<summary>Q1. 多工具 Merge 時怎麼定義兩個 Indel 是「同一個」？論文又是怎麼定義的？</summary>
+<p>重複序列區（如 <code>CAAAA</code> 少一個 <code>A</code>）的同一個 Indel，不同工具寫出的座標與序列可能差 1–5 bp。依嚴格度分為四層：</p>
+<table class="compare"><thead><tr><th scope="col">層級</th><th scope="col">判定方式</th><th scope="col">適用場景與限制</th></tr></thead>
+<tbody>
+<tr><td data-label="層級">1. 原始字串直併</td><td data-label="判定方式">直接比原始 <code>(CHROM, POS, REF, ALT)</code></td><td data-label="適用場景與限制">舊版腳本常見雷點；只要兩家工具左靠／右靠不同或未拆多等位基因，就會漏票。</td></tr>
+<tr><td data-label="層級">2. 正規化後精確比對（本流程）</td><td data-label="判定方式">先跑 <code>bcftools norm -f ref -m -any</code>（<a href="tools.html#bcftools">詳見手冊</a>），再比正規化四元組</td><td data-label="適用場景與限制">實作 Tan et al. (2015, <em>Bioinformatics</em>) 的「最精簡＋最左對齊」唯一表示法，可解 95%+ 簡單 Indel；但複雜 Indel 拆分不同時仍可能漏配。</td></tr>
+<tr><td data-label="層級">3. 局部單倍型等價（論文 &lt;50 bp）</td><td data-label="判定方式">套回參考序列拼出局部突變 DNA，序列相同即算匹配</td><td data-label="適用場景與限制">GA4GH（Krusche et al. 2019, <em>Nature Biotechnology</em>）黃金標準；推薦引擎為 <code>rtg vcfeval --squash-ploidy</code>（體細胞忽略二倍體基因型），搭配 <code>som.py</code>。</td></tr>
+<tr><td data-label="層級">4. 區間與序列相似度（論文 &ge;50 bp）</td><td data-label="判定方式">以斷點容差、重疊率與編輯距離（<code>--pctseq</code>）模糊比對</td><td data-label="適用場景與限制">論文界以 50 bp 為小變異／結構變異分界；大型 Indel、ITD 與 SV 改採 <code>Truvari</code> 評測。</td></tr>
+</tbody></table>
+</details>
+<details class="entry faq-q">
+<summary>Q2. 對於 ITD（如 FLT3-ITD），DeepSomatic 抓得到嗎？為什麼舊版要獨立配 Pindel？</summary>
+<p>DeepSomatic 沿用 DeepVariant 的固定寬度 pileup tensor CNN（Illumina 預設 <code>--pileup_image_width</code> 約 <strong>221 bp</strong>），設計目標是 <strong>&lt;50 bp 的 SNV 與短 Indel</strong>，並非 SV／ITD caller：</p>
+<p><strong>短 ITD（約 &lt;30–50 bp）</strong>：若單條短讀段能完整跨過插入且比對器標成 CIGAR <code>I</code>，DeepSomatic 有機會當成一般小插入檢出。<br><strong>中長型 ITD（&ge;50 bp，臨床常見 <code>FLT3-ITD</code> 可達 30–300 bp）</strong>：短讀段跨不過大插入會被截成 soft-clip（<code>S</code>），且大插入會佔滿 221 bp 視窗導致兩側側翼不足，DeepSomatic <strong>多半會漏抓</strong>。</p>
+<p>這正是舊版將 <a href="tools.html#pindel">Pindel</a> 獨立拉出來的原因：DeepSomatic ＋ Mutect2 負責 &lt;50 bp 短變異，不能取代專抓中大型 Indel／ITD 的 split-read／SV 工具（如 Pindel、Manta、ScanITD、SvABA）；兩軌應分開輸出與判讀，不應硬混入小變異交集。</p>
+</details>
+<details class="entry faq-q">
+<summary>Q3. SEQC2 HCC1395 是誰建立的？只用一個細胞株當基準合理嗎？</summary>
+<p>SEQC2 HCC1395／HCC1395BL 是美國 FDA 主導的多中心配對腫瘤／正常參考標準（Fang et al. 2021, <em>Nature Biotechnology</em>），以多平台高深度定序與獨立驗證整理出高可信體細胞真值集（本評測外顯子捕獲區共 863 筆）。</p>
+<p>單一乳癌細胞株足以建立可控基準、排除實驗室腳本誤差，但<strong>不足以單獨宣稱跨癌種泛化力</strong>——特別是 DeepSomatic 訓練集包含其 <code>chr2–22, X, Y</code>。因此除了獨立拆解未見過的 <code>chr1</code>，實務上仍須搭配未進訓練的獨立基準（<a href="tools.html#datasources">HG008 胰臟癌、COLO829 黑色素瘤</a>）與真實臨床檢體復現驗證。</p>
+</details>
+<details class="entry faq-q">
+<summary>Q4. 舊版流程到底有沒有錯？為什麼要拆「全舊 → 改門檻 → 換引擎」三段？</summary>
+<p>舊版單獨跑出來的突變呼叫工具本身並未損壞——最終精準度高達 <strong>99.5%（387 真 / 2 誤）</strong>。召回率偏低（SNV 45.7%、Indel 26.3%）來自三個可拆解因素：舊合併腳本 <code>DP &ge; 30</code> 過嚴、未納入 MuSE Tier 1–4，以及舊工具組合在 Indel 偵測較弱。拆成三段控制變因，才能釐清哪些提升來自「修正過濾規則（2a/2b）」、哪些必須靠「更換現代引擎（3a/3b）」才能突破。</p>
+</details>
+<details class="entry faq-q">
+<summary>Q5. 各家工具 VCF 格式差在哪？（例如 DeepSomatic 為什麼顯示 GT=1/1？）</summary>
+<p>每支工具的 <code>FORMAT</code> 與樣本欄設計都不同：例如 DeepSomatic 輸出單一樣本欄，以 <code>GT=1/1</code> 標記「體細胞突變類別」（並非代表純合突變），真實頻率須讀 <code>VAF</code>、正常樣本深度藏在 <code>NDP/NAD/NAF</code>；Strelka2 不直接給 <code>AF</code>，須從 <code>AU/CU/GU/TU</code>（SNV）或 <code>TAR/TIR</code>（Indel）換算。想直接對照同一筆 SEQC2 真實突變在 5 家工具的原始輸出，請至 <a href="tools.html#part2">工具手冊 Part 2</a> 點擊檢視互動式格式抽屜。</p>
+</details>
 </div></details>
 </section>
 <section id="quickstart"><h2>快速上手</h2>

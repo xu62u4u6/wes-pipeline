@@ -326,12 +326,17 @@ function report() {
     choose(initial)
   }
 
-  // Open appendix smoothly when jumping directly to #benchmark
+  // Open appendix / faq smoothly when jumping directly to #benchmark or #faq
   const appendix = $('#appendix15')
   for (const a of all('a[href="#benchmark"]')) {
     a.addEventListener('click', () => { if (appendix) appendix.open = true })
   }
   if (location.hash === '#benchmark' && appendix) appendix.open = true
+  const faq = $('#faq')
+  for (const a of all('a[href="#faq"]')) {
+    a.addEventListener('click', () => { if (faq) faq.open = true })
+  }
+  if (location.hash === '#faq' && faq) faq.open = true
 
   const core = [13, 7, 8, 10, 0]
   const steps = [

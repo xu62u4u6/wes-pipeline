@@ -127,7 +127,11 @@ section{padding-top:44px;border-top:1px solid var(--rule);margin-top:62px}
 .appendix-badge{font-size:13px;font-weight:600;color:var(--teal);background:white;border:1px solid #9bd1ca;padding:4px 12px;border-radius:999px;white-space:nowrap}
 .appendix[open] .appendix-badge:after{content:'（收合）'}
 .appendix:not([open]) .appendix-badge:after{content:'（展開）'}
+.appendix+.appendix{margin-top:16px}
 .appendix-body{padding:24px}
+.faq-q summary{font-size:16px;padding:13px 6px}
+.faq-q p{font-size:14.5px;margin:10px 0 14px}
+.faq-q .compare{margin:10px 0 14px;font-size:14px}
 .flow-svg-wrap{background:#f7fbfb;border:1px solid var(--rule);border-radius:10px;padding:18px 16px;margin:16px 0;overflow-x:auto}
 .flow-svg-wrap svg{display:block;width:100%;min-width:680px;height:auto}
 .flow-node{cursor:pointer}
