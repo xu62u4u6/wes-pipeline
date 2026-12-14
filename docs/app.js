@@ -335,19 +335,31 @@ function report() {
 
   const core = [13, 7, 8, 10, 0]
   const steps = [
-    ['1', '原本的舊流程', 'Mutect2 未做方向過濾，搭配 MuSE PASS 與 VarScan2 Somatic.hc。舊版合併門檻為 DP ≥ 30，精準度 99.5%，召回率 44.8%。'],
-    ['2a', '補上過濾、調整門檻', '保留三支工具，加入 Mutect2 方向過濾，調整深度門檻並用 bcftools norm 正規化。MuSE 只收 PASS，比舊流程多找到 199 筆真實突變。'],
-    ['2b', '放寬 MuSE 條件', '再納入 MuSE Tier 1–4，找到的真實突變增加 36 筆，誤報也增加 40 筆。Indel 仍是 17 筆。'],
-    ['3a', '兩支工具取交集', '只留 Mutect2（含方向過濾）與 DeepSomatic 都找到的位點。精準度 99.2%，Indel 比原本多 130%。'],
-    ['3b', 'DeepSomatic 單跑', 'DeepSomatic 1.11.0-gpu 整體 F1 最高，在 RTX 2060 上跑了 11 分鐘。']
+    ['1', '原本的舊流程', 'Mutect2 未做方向過濾，搭配 MuSE PASS 與 VarScan2 Somatic.hc，舊版合併門檻 DP ≥ 30。SNV 精準度 99.5% 但召回僅 45.7%（377/825）；Indel 僅檢出 10/38（26.3%）。'],
+    ['2a', '補過濾、調門檻', '保留三支舊工具，加入 Mutect2 方向過濾、bcftools norm 正規化並放寬過嚴深度門檻。SNV 多找回 192 筆（F1 0.626 → 0.811），Indel 升至 17/38（0 誤報）。'],
+    ['2b', '放寬 MuSE 條件', '納入 MuSE Tier 1–4 後 SNV 增加 36 筆、誤報同步增 40 筆；但因 MuSE 不偵測 Indel，Indel 停滯在 17/38（F1 0.618），撞到舊工具天花板。'],
+    ['3a', 'M2 ∩ DeepSomatic', '保留 Mutect2 OB 與 DeepSomatic 交集：SNV 精準度 99.2%（5 誤報），Indel 突破至 23/38 且零誤報（Indel F1 0.754，全策略最高）。'],
+    ['3b', 'DeepSomatic 單跑', 'DeepSomatic 1.11.0-gpu（RTX 2060 11 分鐘）：SNV F1 0.878（656/825）、Indel F1 0.750（24/38，2 誤報）；注意未見 chr1 誤報率 6.6%。']
   ]
-  $('#stepsPlot').innerHTML = core.map((id, i) => {
-    const d = rows[id]
-    return `<button><span><b>${steps[i][0]}</b>${steps[i][1]}</span>
-      <span class="track">${bar(d.f1 * 100, [amber, teal, teal, blue, '#12465b'][i])}</span>
-      <strong>F1 ${fmt(d.f1)}</strong><span>${d.tp} 真 ／ ${d.fp} 誤</span><span>Indel　${d.indel_tp}/38</span></button>`
-  }).join('')
-  choices('#stepsPlot', i => { $('#stepInfo').textContent = steps[i][2] }, 1)
+  let selectedStep = 1
+  function renderSteps(metricMode) {
+    // 0: SNV (825), 1: Indel (38), 2: Combined (863)
+    $('#stepsPlot').innerHTML = core.map((id, i) => {
+      const d = rows[id]
+      const snvFp = d.snv_fp ?? (d.fp - (d.indel_fp ?? 0))
+      const indFp = d.indel_fp ?? 0
+      const f1Val = metricMode === 0 ? d.snv_f1 : metricMode === 1 ? d.indel_f1 : d.f1
+      const label = metricMode === 0 ? `SNV F1 ${fmt(d.snv_f1)}` : metricMode === 1 ? `Indel F1 ${fmt(d.indel_f1)}` : `F1 ${fmt(d.f1)}`
+      const col3 = metricMode === 0 ? `${d.snv_tp} 真 ／ ${snvFp} 誤` : metricMode === 1 ? `${d.indel_tp} 真 ／ ${indFp} 誤` : `${d.tp} 真 ／ ${d.fp} 誤`
+      const col4 = metricMode === 0 ? `召回 ${(100 * d.snv_tp / 825).toFixed(1)}%` : metricMode === 1 ? `召回 ${(100 * d.indel_tp / 38).toFixed(1)}%` : `Indel ${d.indel_tp}/38`
+      const colors = metricMode === 1 ? [amber, '#c45d1a', '#c45d1a', blue, '#12465b'] : [amber, teal, teal, blue, '#12465b']
+      return `<button><span><b>${steps[i][0]}</b>${steps[i][1]}</span>
+        <span class="track">${bar(f1Val * 100, colors[i])}</span>
+        <strong>${label}</strong><span>${col3}</span><span>${col4}</span></button>`
+    }).join('')
+    choices('#stepsPlot', i => { selectedStep = i; $('#stepInfo').textContent = steps[i][2] }, selectedStep)
+  }
+  choices('#stepMetricTabs', mode => renderSteps(mode), 0)
 
   function plot(selector, xmin, ymin, xmax, ymax, xticks, yticks, xlabel, ylabel, draw, w = 420, h = 339, rightPad = 22) {
     const svg = $(selector)
@@ -397,14 +409,23 @@ function report() {
     const svg = $('#flowDiagram')
     const colW = 126, gap = 14, startX = 114
     const totalW = startX + flow.length * (colW + gap)
-    svg.setAttribute('viewBox', `0 0 ${totalW} 236`)
+    svg.setAttribute('viewBox', `0 0 ${totalW} 264`)
+
+    // Two explicit scope brackets at top of SVG (Methods clarity for Reviewer #2!)
+    const l1X = startX, l1W = 4 * colW + 3 * gap
+    const l2X = startX + 4 * (colW + gap), l2W = 2 * colW + gap
+    const scopeBars = `
+      <rect x="${l1X}" y="4" width="${l1W}" height="22" rx="4" fill="#eef4f6" stroke="#c5d7dc"/>
+      <text x="${l1X + l1W / 2}" y="19" text-anchor="middle" font-size="11.5" font-weight="700" fill="#3a5562">層 1：前置工程升級（fastp / bwa-mem2 / samtools 等價加速）</text>
+      <rect x="${l2X}" y="4" width="${l2W}" height="22" rx="4" fill="#e0f5f1" stroke="#6cc2b6"/>
+      <text x="${l2X + l2W / 2}" y="19" text-anchor="middle" font-size="11.5" font-weight="700" fill="#005b55">層 2：本次 SEQC2 固定 BAM 評測區段</text>`
 
     const trackHeader = `
-      <text x="8" y="92" font-size="13" font-weight="700" fill="#92400e">舊版 Shell</text>
-      <text x="8" y="109" font-size="11" fill="#78716c">2021 腳本</text>
-      <text x="8" y="182" font-size="13" font-weight="700" fill="#006e67">新版 Nextflow</text>
-      <text x="8" y="199" font-size="11" fill="#506774">2026 容器</text>
-      <line x1="${startX}" y1="138" x2="${totalW - 14}" y2="138" stroke="#d5e1e4" stroke-dasharray="4 4"/>`
+      <text x="8" y="120" font-size="13" font-weight="700" fill="#92400e">舊版 Shell</text>
+      <text x="8" y="137" font-size="11" fill="#78716c">重建基準</text>
+      <text x="8" y="210" font-size="13" font-weight="700" fill="#006e67">新版 Nextflow</text>
+      <text x="8" y="227" font-size="11" fill="#506774">2026 容器</text>
+      <line x1="${startX}" y1="166" x2="${totalW - 14}" y2="166" stroke="#d5e1e4" stroke-dasharray="4 4"/>`
 
     const nodes = flow.map((step, i) => {
       const x = startX + i * (colW + gap)
@@ -413,20 +434,20 @@ function report() {
       const oldLines = step[1].split('\n')
       const newLines = step[2].split('\n')
       const arrow = i < flow.length - 1
-        ? `<path d="M${x + colW + 2} 96h9m-3-3 3 3-3 3" stroke="#b45309" stroke-width="1.5" fill="none"/>
-           <path d="M${x + colW + 2} 186h9m-3-3 3 3-3 3" stroke="#007c76" stroke-width="1.5" fill="none"/>`
+        ? `<path d="M${x + colW + 2} 124h9m-3-3 3 3-3 3" stroke="#b45309" stroke-width="1.5" fill="none"/>
+           <path d="M${x + colW + 2} 214h9m-3-3 3 3-3 3" stroke="#007c76" stroke-width="1.5" fill="none"/>`
         : ''
       return `<g class="flow-node${active}" data-flow="${i}" role="button" tabindex="0" aria-label="${step[0]}">
-        <rect class="step-pill" x="${x + 8}" y="14" width="${colW - 16}" height="28" rx="14" fill="#e6f0f2"/>
-        <text class="step-lbl" x="${cx}" y="33" text-anchor="middle" font-size="12" font-weight="700" fill="#123547">${step[0]}</text>
-        <rect class="old-box" x="${x}" y="60" width="${colW}" height="68" rx="8" fill="#fffbeb" stroke="#e7d3a6" stroke-width="1.4"/>
-        ${oldLines.map((ln, li) => `<text x="${cx}" y="${oldLines.length === 1 ? 99 : 88 + li * 18}" text-anchor="middle" font-size="${ln.length > 15 ? 11 : 12}" font-weight="600" fill="#78350f">${ln}</text>`).join('')}
-        <rect class="new-box" x="${x}" y="150" width="${colW}" height="68" rx="8" fill="#f0fdfa" stroke="#99d5cc" stroke-width="1.4"/>
-        ${newLines.map((ln, li) => `<text x="${cx}" y="${newLines.length === 1 ? 189 : 178 + li * 18}" text-anchor="middle" font-size="${ln.length > 14 ? 11 : 12}" font-weight="600" fill="#0f514c">${ln}</text>`).join('')}
+        <rect class="step-pill" x="${x + 8}" y="42" width="${colW - 16}" height="28" rx="14" fill="#e6f0f2"/>
+        <text class="step-lbl" x="${cx}" y="61" text-anchor="middle" font-size="12" font-weight="700" fill="#123547">${step[0]}</text>
+        <rect class="old-box" x="${x}" y="88" width="${colW}" height="68" rx="8" fill="#fffbeb" stroke="#e7d3a6" stroke-width="1.4"/>
+        ${oldLines.map((ln, li) => `<text x="${cx}" y="${oldLines.length === 1 ? 127 : 116 + li * 18}" text-anchor="middle" font-size="${ln.length > 15 ? 11 : 12}" font-weight="600" fill="#78350f">${ln}</text>`).join('')}
+        <rect class="new-box" x="${x}" y="178" width="${colW}" height="68" rx="8" fill="#f0fdfa" stroke="#99d5cc" stroke-width="1.4"/>
+        ${newLines.map((ln, li) => `<text x="${cx}" y="${newLines.length === 1 ? 217 : 206 + li * 18}" text-anchor="middle" font-size="${ln.length > 14 ? 11 : 12}" font-weight="600" fill="#0f514c">${ln}</text>`).join('')}
       </g>${arrow}`
     }).join('')
 
-    svg.innerHTML = trackHeader + nodes
+    svg.innerHTML = scopeBars + trackHeader + nodes
     $('#flowInfo').innerHTML = `<strong>${flow[activeIndex][0]}：</strong>${flow[activeIndex][3]} <a href="tools.html#${flow[activeIndex][4]}">查閱工具手冊 →</a>`
   }
 

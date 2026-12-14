@@ -23,8 +23,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css">
-<script defer src="app.js"></script>
+<link rel="stylesheet" href="styles.css?v=2">
+<script defer src="app.js?v=2"></script>
 </head>
 <body>
 <nav class="eco-bar" aria-label="dionic.xyz 站點生態系"><div class="wrap"><a class="eco-home" href="https://dionic.xyz/" title="回到 dionic.xyz 主站"><span class="eco-br">&lt;</span><span class="eco-name">Dion</span><span class="eco-br">/&gt;</span><span class="eco-domain">dionic.xyz</span></a><div class="eco-links"><a href="https://dionic.xyz/tools/">全部工具</a><a class="eco-sib" href="https://dionic.xyz/pymaftools/">pymaftools</a><a class="eco-sib" href="https://dionic.xyz/wes-pipeline/" aria-current="page">WES Pipeline</a><a class="eco-sib" href="https://dionic.xyz/bioinfo-agent-guide/">Agent Guide</a></div></div></nav>
@@ -36,50 +36,74 @@
 </nav></header>
 <main>
 <div class="intro"><div class="wrap opening">
-<div><h1 aria-label="WES 體細胞突變流程比較：舊版與新版實測對照">WES 體細胞突變流程比較<span>舊版 Shell vs 新版 Nextflow</span></h1>
-<p>以 FDA SEQC2 乳癌外顯子標準答案（863 筆真實突變）實測：換成新版流程後，<strong>多找回 62%–76% 真實突變、Indel 翻倍</strong>，精準度維持 <span style="white-space:nowrap">97.7%–99.2%</span>。</p>
+<div><h1 aria-label="WES 體細胞突變流程重構與實測：舊版 Shell vs 新版 Nextflow">WES 體細胞突變流程比較<span>舊版 Shell vs 新版 Nextflow</span></h1>
+<p>先忠實重建實驗室舊版流程並量化基準，再以同一組公開 FDA SEQC2 乳癌外顯子（825 筆 SNV、38 筆 Indel）進行控制變因評測。<strong>SNV 與 Indel 分開檢視</strong>：新版讓主要克隆召回從 51.3% 升至 90.9%，Indel 檢出數翻倍以上，精準度維持 <span style="white-space:nowrap">97.7%–99.2%</span>。</p>
 </div>
-<figure class="matrix"><figcaption>真實突變檢出對比 <span>SEQC2 863 筆</span></figcaption>
-<div class="cmp-row">
-<div class="cmp-meta"><strong>舊版 Shell</strong><b>387 筆 (44.8%)</b></div>
-<div class="cmp-track"><div class="cmp-fill old" style="width:44.8%"></div></div>
+<figure class="matrix"><figcaption>SNV 與 Indel 分開檢出對比 <span>SEQC2 863 筆</span></figcaption>
+<div class="cmp-split">
+<div class="cmp-pane">
+<div class="cmp-pane-h">SNV 單點突變 <span>825 筆</span></div>
+<div class="cmp-row"><div class="cmp-meta"><strong>舊版 Shell</strong><b>377 (F1 0.626)</b></div><div class="cmp-track"><div class="cmp-fill old" style="width:45.7%"></div></div></div>
+<div class="cmp-row new"><div class="cmp-meta"><strong>新版 DeepSomatic</strong><b>656 (F1 0.878)</b></div><div class="cmp-track"><div class="cmp-fill new" style="width:79.5%"></div></div></div>
 </div>
-<div class="cmp-row new">
-<div class="cmp-meta"><strong>新版 DeepSomatic</strong><b>680 筆 (78.8%)</b></div>
-<div class="cmp-track"><div class="cmp-fill new" style="width:78.8%"></div></div>
+<div class="cmp-pane">
+<div class="cmp-pane-h">Indel 插入／缺失 <span>38 筆</span></div>
+<div class="cmp-row"><div class="cmp-meta"><strong>舊版 Shell</strong><b>10 (F1 0.417)</b></div><div class="cmp-track"><div class="cmp-fill old" style="width:26.3%"></div></div></div>
+<div class="cmp-row new"><div class="cmp-meta"><strong>新版 DeepSomatic</strong><b>24 (F1 0.750)</b></div><div class="cmp-track"><div class="cmp-fill new" style="width:63.2%"></div></div></div>
+</div>
 </div>
 <div class="cmp-foot">
 <span>保留舊版 <strong>98.7%</strong></span>
-<span>Indel <strong>10 → 24 筆</strong></span>
-<span>誤報僅 <strong>16 筆</strong></span>
+<span>M2∩DS Indel <strong>23/38 (0 FP)</strong></span>
+<span>VAF <strong>R² 0.992</strong></span>
 </div>
 </figure></div></div>
 <div class="wrap">
 <div class="highlights">
-<a href="#steps">原本的舊流程<b>F1　0.618</b>精準度 99.5%，召回率 44.8%<br>Indel 找到 10 / 38 筆</a>
-<a href="#steps">只調流程與門檻<b>F1　0.811</b>2a 先多找回 199 筆<br>2b 放寬後 Indel 仍為 17 / 38 筆</a>
-<a href="#steps">DeepSomatic 單跑<b>F1　0.872</b>680 筆正確，16 筆誤報<br>RTX 2060 單卡耗時 11 分鐘</a>
-<a href="#shared">新舊共有位點的 VAF<b>R²　0.992</b>保留舊版 98.7% 的結果<br>另外找到 296 筆真實突變</a>
+<a href="#steps">SNV 單點突變<b>0.626 → 0.878</b>F1 提升 +0.252<br>377 筆 → 656 / 825 筆</a>
+<a href="#steps">Indel 插入／缺失<b>0.417 → 0.754</b>M2∩DS 零誤報（23/38）<br>DeepSomatic 單跑 24/38</a>
+<a href="#shared">主要克隆（VAF ≥ 20%）<b>51.3% → 90.9%</b>低頻亞克隆（&lt;10%）<br>14.7% → 39.0%（2.65×）</a>
+<a href="#hold">chr1 未見資料檢驗<b>F1 0.859</b>完全未進 DeepSomatic 訓練<br>誤報率 6.6%（M2∩DS 2.4%）</a>
 </div>
-<nav class="jump"><a href="#steps">三段升級</a><a href="#shared">突變來源</a><a href="#hold">訓練重疊</a><a href="#legacy">新舊流程圖</a><a href="#benchmark">15 組附錄</a><a href="#quickstart">快速上手</a></nav>
-<section id="steps">
-<h2>一步一步改，看哪裡差最多</h2>
-<p>先保留原本的偵測工具，調整過濾條件和合併方式，再換上新工具。選擇各列可查看設定，F1 分數越高，表示精準度和召回率的整體表現越好。</p>
-<div class="experiment">FDA SEQC2 HCC1395 / HCC1395BL（三陰性乳癌與配對正常細胞，<i>Nature Biotechnology</i> 2021）<br>參考基因體 GRCh38.d1.vd1，僅比較 Exome v6 捕獲區與官方確認可靠範圍的交集。共 863 筆真實突變，含 825 筆單點突變（SNV）和 38 筆 Indel，其中 687 筆的腫瘤定序深度至少 15×。</div>
-<div id="stepsPlot"></div><div id="stepInfo" class="note" aria-live="polite"></div>
-<p>單看 Mutect2，加入方向偏差模型 LearnReadOrientationModel 後，誤報從 288 筆降到 121 筆，<strong>減少 58%</strong>，F1 也從 0.731 升到 0.796。</p>
+<nav class="jump"><a href="#legacy">1. 舊版重建與升級</a><a href="#steps">2. SNV／Indel 評測</a><a href="#shared">3. 亞克隆與 VAF</a><a href="#hold">4. 洩漏與限制</a><a href="#benchmark">15 組附錄</a><a href="#quickstart">快速上手</a></nav>
+<section id="legacy">
+<h2>1. 先重建舊版 Pipeline，再分層優化</h2>
+<p>動手優化前，我們先完整重建實驗室原有的 Shell 分析流程（舊版程式碼與 <code>merge_filter_vcf.py</code> 門檻）並跑通，藉此量化「既有基準」的實際表現。確認舊版可重現後，再將升級明確切為兩層——先做演算法等價的工程加速與容器化，再以固定 BAM 做控制變因的多工具評測：</p>
+<div class="scope-grid">
+<div class="scope-card"><strong>層 1｜前置工程升級（Steps 1–4，等價加速）</strong>將 Trimmomatic → <code>fastp</code>、BWA-MEM → <code>bwa-mem2</code>（數值等價、2–3× 加速）、Picard → <code>samtools</code>，BQSR 改為選配並全部容器化進 Nextflow；端到端流程已於內建 200 kb 合成資料跑通驗證。</div>
+<div class="scope-card tested"><strong>層 2｜本次控制變因實測（Steps 5–6，固定 BAM）</strong>為避免比對器差異干擾判讀，本報告所有 SEQC2 數據皆從<strong>同一對官方比對 BAM</strong> 起跑（<code>bam_to_vcf</code>），隔離檢驗 5 支突變偵測工具、方向過濾、正規化與合併規則的影響（舊版 Pindel 專責中大型結構變異，未納入此次短變異計分）。</div>
+</div>
+<div class="flow-svg-wrap"><svg id="flowDiagram" role="img" aria-label="舊版 Shell 與新版 Nextflow 七步驟流程對照圖，標示前置工程升級與固定 BAM 控制變因評測區段"></svg></div>
+<div class="note" id="flowInfo" aria-live="polite"></div>
+<div class="experiment"><strong>公開基準資料：</strong>FDA SEQC2 HCC1395 / HCC1395BL（三陰性乳癌與配對正常細胞，<i>Nature Biotechnology</i> 2021）｜參考基因體 <code>GRCh38.d1.vd1</code>｜評測區間為 Exome v6 捕獲區 ∩ 官方高可信範圍，共 <strong>863 筆真實突變</strong>（<strong>825 筆 SNV</strong> ＋ <strong>38 筆 Indel</strong>；其中 687 筆腫瘤深度 ≥ 15×）。</div>
 </section>
-<section id="shared"><h2>多抓到的突變是真的嗎？</h2>
-<p>以舊版的 389 筆結果為基準，分別比較新版單跑與兩支工具取交集的結果。兩組共有的位點都符合標準答案。</p>
+<section id="steps">
+<h2>2. 控制變因三段升級：SNV 與 Indel 分開拆解</h2>
+<p>因為 SNV 佔基準 95.6%，混算總 F1 會掩蓋 Indel 落差。下方先將 SNV（825 筆）與 Indel（38 筆）分開檢視，確認「修過濾與門檻（2a/2b）」與「換現代引擎（3a/3b）」各自貢獻了什麼：</p>
+<div class="tabs" id="stepMetricTabs"><button>SNV（825 筆）</button><button>Indel（38 筆）</button><button>整體合計（863 筆）</button></div>
+<div id="stepsPlot"></div><div id="stepInfo" class="note" aria-live="polite"></div>
+<p><strong>關鍵單變因證據：</strong>① 光是不換工具、補上 <code>LearnReadOrientationModel</code>（方向過濾）與 <code>bcftools norm</code> 並調降過嚴的 <code>DP ≥ 30</code>，SNV F1 就從 <code>0.626</code> 跳到 <code>0.811</code>（Mutect2 單獨開方向過濾即讓誤報從 288 降至 121，<strong>減少 58%</strong>）。② 但舊工具的 Indel 在 <code>2b</code> 停滯於 <strong>17 / 38（F1 0.618）</strong>；換上 <code>DeepSomatic</code> 或 <code>Mutect2 ∩ DeepSomatic</code> 後，Indel 才真正突破到 <strong>23–24 / 38（F1 0.750–0.754）</strong>。</p>
+</section>
+<section id="shared"><h2>3. 生物學檢核：亞克隆 VAF 分層與新舊一致性</h2>
+<p>對癌症生物學而言，除了總檢出數，更重要的是兩件事：① 低頻亞克隆突變（VAF &lt; 10%）抓不抓得到？② 新版是否忠實保留舊版原本抓到的突變且 VAF 估算一致？</p>
+<h3>3A. 依 FDA SEQC2 官方腫瘤 VAF（TVAF）分層之召回率</h3>
+<table class="vaf-strata"><thead><tr><th scope="col">官方 TVAF 分層（真實筆數）</th><th scope="col">1. 舊版 Shell</th><th scope="col">2a. 調過濾</th><th scope="col">2b. 舊上限</th><th scope="col">3a. M2 ∩ DS</th><th scope="col">3b. DeepSomatic</th></tr></thead>
+<tbody>
+<tr><td data-label="TVAF 分層">&lt; 10% 低頻亞克隆（n = 136）</td><td data-label="1. 舊版 Shell">14.7% (20)</td><td data-label="2a. 調過濾">16.9% (23)</td><td data-label="2b. 舊上限">27.2% (37)</td><td data-label="3a. M2 ∩ DS">30.1% (41)</td><td data-label="3b. DeepSomatic" class="hi">39.0% (53)</td></tr>
+<tr><td data-label="TVAF 分層">10%–20% 中低頻（n = 121）</td><td data-label="1. 舊版 Shell">46.3% (56)</td><td data-label="2a. 調過濾">51.2% (62)</td><td data-label="2b. 舊上限">59.5% (72)</td><td data-label="3a. M2 ∩ DS">57.9% (70)</td><td data-label="3b. DeepSomatic" class="hi">62.8% (76)</td></tr>
+<tr><td data-label="TVAF 分層">≥ 20% 主要克隆（n = 606）</td><td data-label="1. 舊版 Shell">51.3% (311)</td><td data-label="2a. 調過濾">82.7% (501)</td><td data-label="2b. 舊上限">84.7% (513)</td><td data-label="3a. M2 ∩ DS">85.3% (517)</td><td data-label="3b. DeepSomatic" class="hi">90.9% (551)</td></tr>
+</tbody></table>
+<p>舊版 <code>DP ≥ 30</code> 過嚴，甚至漏掉近一半的<strong>主要克隆突變（≥ 20% 僅抓回 51.3%）</strong>；新版把主要克隆推升至 <strong>90.9%</strong>，並將 <code>&lt; 10%</code> 低頻亞克隆檢出率提高 2.65 倍（14.7% → 39.0%）。同時也能客觀看出：在 50–60× WES 深度下，低於 10% 的亞克隆仍有約六成受限於物理定序深度而無法檢出。</p>
+<h3>3B. 新舊共有位點 VAF 一致性與新增突變來源</h3>
 <div class="tabs" id="vafTabs"><button>DeepSomatic</button><button>Mutect2 ∩ DeepSomatic</button></div>
-<div class="pair"><div><h3>共有位點的變異等位基因頻率（VAF）</h3>
+<div class="pair"><div><h4>共有位點的 VAF 散點圖</h4>
 <div class="keys"><span>SNV</span><span class="orange">Indel</span>虛線為 y = x</div>
 <svg id="vaf" role="img" aria-label="舊版與新版 VAF 散點圖"></svg>
-<div id="vafStat"></div></div><div><h3>新舊結果的來源</h3><div id="sources"></div></div></div>
+<div id="vafStat"></div></div><div><h4>相較舊版（389 筆）的新增來源</h4><div id="sources"></div></div></div>
 </section>
-<section id="hold"><h2>哪些資料沒參與 DeepSomatic 訓練？</h2>
-<p>DeepSomatic 的 WES 模型用過 HCC1395 第 2 至 22 號與性染色體的資料。<strong>只有第 1 號染色體（chr1）完全沒參與訓練</strong>，因此要分開看才能評估模型在未見資料上的表現。</p>
-<div class="note"><b>chr1　獨立測試</b>　107 筆真實突變，含 4 筆 Indel<br><b>non-chr1　訓練涵蓋範圍</b>　其餘 756 筆真實突變</div>
+<section id="hold"><h2>4. ML 評測防線：訓練集洩漏揭露與研究限制</h2>
+<p>DeepSomatic 的預訓練 WES 模型看過 HCC1395 第 2 至 22 號與性染色體；<strong>只有第 1 號染色體（chr1）完全未參與訓練</strong>。為了避免資料洩漏高估模型表現，必須將 <code>chr1</code> 與其餘染色體分開評估：</p>
+<div class="note"><b>chr1　完全未見過（獨立測試）</b>　107 筆真實突變（103 筆 SNV ＋ 4 筆 Indel）<br><b>non-chr1　訓練涵蓋範圍</b>　其餘 756 筆真實突變（722 筆 SNV ＋ 34 筆 Indel）</div>
 <table class="hold"><thead><tr><th scope="col">策略</th><th scope="col">chr1 真／誤</th><th scope="col">精準度</th><th scope="col">召回率</th><th scope="col">chr1 F1</th><th scope="col">其餘真／誤</th><th scope="col">其餘 F1</th></tr></thead>
 <tbody><tr><td data-label="策略">1　原本的舊流程</td><td data-label="chr1 真／誤">54 / 0</td><td data-label="精準度">1.000</td><td data-label="召回率">0.505</td><td data-label="chr1 F1">0.671</td><td data-label="其餘真／誤">333 / 2</td><td data-label="其餘 F1">0.610</td></tr>
 <tr><td data-label="策略">2a　MuSE PASS</td><td data-label="chr1 真／誤">77 / 1</td><td data-label="精準度">0.987</td><td data-label="召回率">0.720</td><td data-label="chr1 F1">0.832</td><td data-label="其餘真／誤">509 / 8</td><td data-label="其餘 F1">0.800</td></tr>
@@ -87,17 +111,20 @@
 <tr><td data-label="策略">Mutect2 4.6 含方向過濾</td><td data-label="chr1 真／誤">85 / 10</td><td data-label="精準度">0.895</td><td data-label="召回率">0.794</td><td data-label="chr1 F1">0.842</td><td data-label="其餘真／誤">565 / 111</td><td data-label="其餘 F1">0.789</td></tr>
 <tr><td data-label="策略">3a　Mutect2 ∩ DeepSomatic</td><td data-label="chr1 真／誤">80 / 2</td><td data-label="精準度">0.976</td><td data-label="召回率">0.748</td><td data-label="chr1 F1">0.847</td><td data-label="其餘真／誤">548 / 3</td><td data-label="其餘 F1">0.839</td></tr>
 <tr><td data-label="策略">3b　DeepSomatic</td><td data-label="chr1 真／誤">85 / 6</td><td data-label="精準度">0.934</td><td data-label="召回率">0.794</td><td data-label="chr1 F1">0.859</td><td data-label="其餘真／誤">595 / 10</td><td data-label="其餘 F1">0.874</td></tr></tbody></table>
-<p>DeepSomatic 在訓練涵蓋範圍的精準度為 0.983，誤報占比 1.7%。到了 chr1，誤報占比升至 6.6%，F1 領先 2b 的幅度也從 0.069 縮小到 <strong>0.008</strong>，仍比原本的舊流程高 0.188。</p>
-<p>這次只有一組配對樣本。若要了解換了癌種後的表現，可再用 <a href="tools.html#datasources">HG008 胰臟癌與 COLO829 黑色素瘤</a>等獨立資料驗證，並用既有檢體確認能否重現。</p>
+<p>在未見過的 <code>chr1</code> 上，DeepSomatic 誤報占比從訓練區 1.7% 升至 <strong>6.6%</strong>，F1 領先 <code>2b</code> 的幅度也從 0.069 縮小到 <strong>0.008</strong>（仍比舊流程高 0.188）；若投稿需要嚴控誤報，<code>Mutect2 ∩ DeepSomatic</code> 在 <code>chr1</code> 仍維持 <strong>97.6% 精準度（80 真 / 2 誤）</strong>。</p>
+<h3>本輪實測的研究限制（Limitations）</h3>
+<ul class="limit-list">
+<li><strong>chr1 獨立 Indel 樣本數不足（僅 4 筆）</strong>：<code>chr1</code> 足以觀察 SNV 泛化趨勢（103 筆），但無法單靠 4 筆 Indel 推論深度學習模型在不同癌種的 Indel 表現。</li>
+<li><strong>單一細胞株樣本（n = 1）</strong>：SEQC2 HCC1395 為乳癌細胞株；評估跨癌種泛化力需搭配完全未進訓練的獨立基準（如 <a href="tools.html#datasources">HG008 胰臟癌（24 Indel）與 COLO829 黑色素瘤</a>）及真實臨床檢體復現。</li>
+<li><strong>比對器與 BQSR 影響未在此表獨立測試</strong>：本報告固定官方 BAM 以嚴格隔離 <code>bam_to_vcf</code> 變因，前置 <code>fastp</code>／<code>bwa-mem2</code>／略過 BQSR 屬於演算法等價加速與工程重構。</li>
+</ul>
 </section>
-<section id="legacy"><h2>舊流程與新流程怎麼運作？</h2><p>點選流程圖中任一個步驟，查看工具用途、實測差異與對應手冊章節。</p>
-<div class="flow-svg-wrap"><svg id="flowDiagram" role="img" aria-label="舊版 Shell 與新版 Nextflow 七步驟流程對照圖"></svg></div>
-<div class="note" id="flowInfo" aria-live="polite"></div>
-<h3>依研究目的選策略</h3>
+<section id="decision">
+<h2>5. 依研究目的選策略</h2>
 <table class="compare"><thead><tr><th scope="col">研究情境</th><th scope="col">建議策略</th><th scope="col">取捨</th></tr></thead>
-<tbody><tr><td data-label="研究情境">日常分析</td><td data-label="建議策略">DeepSomatic 1.11.0-gpu</td><td data-label="取捨">F1 最高，單卡 11 分鐘，找到 24 筆 Indel。</td></tr>
-<tr><td data-label="研究情境">投稿驗證，優先減少誤報</td><td data-label="建議策略">Mutect2 ∩ DeepSomatic</td><td data-label="取捨">精準度 99.2%，5 筆誤報中沒有 Indel。</td></tr>
-<tr><td data-label="研究情境">探索候選位點，優先提高召回率</td><td data-label="建議策略">DeepSomatic ∪ Mutect2 或新版三取二</td><td data-label="取捨">聯集找到 702 筆，誤報 132 筆。加入 Strelka2 後取至少兩支支持的位點，誤報降到 68 筆。</td></tr></tbody></table>
+<tbody><tr><td data-label="研究情境">日常分析</td><td data-label="建議策略">DeepSomatic 1.11.0-gpu</td><td data-label="取捨">SNV F1 0.878、Indel 24/38，單卡 11 分鐘；注意未見染色體誤報約 6.6%。</td></tr>
+<tr><td data-label="研究情境">投稿驗證，優先減少誤報</td><td data-label="建議策略">Mutect2 ∩ DeepSomatic</td><td data-label="取捨">精準度 99.2%（chr1 97.6%），Indel 23/38 且零誤報。</td></tr>
+<tr><td data-label="研究情境">探索低頻候選位點，優先提高召回率</td><td data-label="建議策略">DeepSomatic ∪ Mutect2 或新版三取二</td><td data-label="取捨">聯集找到 702 筆（誤報 132 筆）；加入 Strelka2 取 ≥2 票可將誤報壓回 68 筆。</td></tr></tbody></table>
 <details class="entry"><summary>四代合併程式的演進差異</summary>
 <table class="compare"><thead><tr><th scope="col">版本</th><th scope="col">計票與過濾</th><th scope="col">欄位處理</th><th scope="col">輸出</th></tr></thead>
 <tbody><tr><td data-label="版本">筆記草稿</td><td data-label="計票與過濾">DP ≥ AD 會放行 AD=1，跨樣本 groupby.max 可能誤判共識</td><td data-label="欄位處理">依固定位置解析，無法處理空 VCF</td><td data-label="輸出">6 欄，POS 按字串排序</td></tr>
