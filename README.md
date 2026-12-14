@@ -1,4 +1,4 @@
-# Open WES Somatic Pipeline
+# WES Somatic Pipeline
 
 Modern, portable Nextflow DSL2 pipeline for paired Tumor-Normal WES somatic variant calling and caller benchmarking (**Mutect2** + **Strelka2** + **DeepSomatic**).
 
@@ -136,6 +136,11 @@ Evaluated across all 22 autosomes + sex chromosomes on the exact same paired WES
 | `Mutect2` / BED indexing / Python scripts | `broadinstitute/gatk:4.6.1.0` |
 | `Strelka2` | `quay.io/biocontainers/strelka:2.9.10--h9ee0642_1` |
 | `DeepSomatic` | `google/deepsomatic:1.11.0` (or `:1.11.0-gpu` with `--use_gpu true`) |
+
+## Roadmap / TODO
+
+- [ ] **Independent `sv_itd` subworkflow (`>= 50 bp` Indel / ITD)**: add a dedicated split-read / SV track (`Pindel`, `Manta`, or `ScanITD`) for mid-to-large insertions and tandem duplications (e.g., `FLT3-ITD`) beyond DeepSomatic's ~221 bp small-variant pileup window, kept separate from `< 50 bp` exact-coordinate VCF intersection and benchmarked with `Truvari`.
+- [ ] **Independent cross-cancer public benchmarks**: add NIST GIAB **HG008** (pancreatic ductal adenocarcinoma, unseen by DeepSomatic WES) and NYGC **COLO829** (melanoma) validation tables alongside SEQC2 HCC1395.
 
 ## License
 
