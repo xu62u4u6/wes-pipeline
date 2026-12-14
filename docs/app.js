@@ -1,6 +1,7 @@
 'use strict'
 const $ = selector => document.querySelector(selector)
 const all = selector => [...document.querySelectorAll(selector)]
+let sheetApi = null
 
 for (const button of all('.copy')) {
   button.onclick = async () => {
@@ -116,157 +117,178 @@ function handbook() {
   query.oninput = render
   window.onhashchange = () => jump(location.hash)
 
+  mountFormatSheet()
   mountToolIOFlows()
   mountSameLocusDemo()
 
   render()
   if (location.hash) jump(location.hash)
+  const demoFmt = new URLSearchParams(location.search).get('demo')
+  if (demoFmt && sheetApi) sheetApi.open(demoFmt, ['filter', 'singlecol', 'gt11'], 'DeepSomatic 1.11.0 · 輸出格式')
 }
 
 function escapeHtml(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 }
 
-function renderFormatDrawer(fmtKey, hiTags, onClose) {
-  const fmt = window.WES_FORMATS?.[fmtKey]
-  if (!fmt) return null
-  const hiSet = new Set(hiTags || [])
-  const box = document.createElement('div')
-  box.className = 'fmt-drawer'
-
-  const funnelHtml = fmt.funnel ? `
-    <div class="fmt-funnel">
-      <div class="fmt-funnel-bar">${fmt.funnel.map(f => `<span style="width:${Math.max(f.pct, 1.5)}%;background:${f.color}" title="${f.label}: ${f.n}"></span>`).join('')}</div>
-      <div class="fmt-funnel-keys">${fmt.funnel.map(f => `<span><i style="background:${f.color}"></i>${f.label} <strong>${f.n.toLocaleString('en-US')}</strong> (${f.pct}%)</span>`).join('')}</div>
-    </div>` : ''
-
-  const fieldsHtml = (fmt.fields || []).map(f => {
-    const isHi = hiSet.has(f.tag)
-    const badge = isHi ? '<span class="fmt-crit">本工具必看</span>' : (f.critical ? '<span class="fmt-crit">關鍵欄位</span>' : '')
-    return `<div class="fmt-card${isHi ? ' hi' : ''}">
-      <div class="fmt-card-k"><span>${escapeHtml(f.key)}</span>${badge}</div>
-      <div>${escapeHtml(f.meaning)}</div>
-      <div class="fmt-why">避坑：${escapeHtml(f.why)}</div>
-    </div>`
-  }).join('')
-
-  box.innerHTML = `
-    <div class="fmt-head">
-      <h4>${escapeHtml(fmt.name)} <span class="fmt-badge">${escapeHtml(fmt.badge)}</span></h4>
-      <button type="button" class="fmt-close">收合格式範例</button>
+function mountFormatSheet() {
+  const backdrop = document.createElement('div')
+  backdrop.className = 'fmt-backdrop'
+  const sheet = document.createElement('aside')
+  sheet.className = 'fmt-sheet'
+  sheet.setAttribute('role', 'dialog')
+  sheet.setAttribute('aria-modal', 'true')
+  sheet.setAttribute('aria-label', '檔案格式解剖檢視器')
+  sheet.innerHTML = `
+    <div class="fmt-sheet-head">
+      <div><div class="fmt-sheet-ctx" id="fmtCtx"></div><h3 id="fmtTitle"></h3><span class="fmt-badge" id="fmtBadge"></span></div>
+      <button type="button" class="fmt-close" id="fmtClose" aria-label="關閉格式檢視器">關閉 (Esc)</button>
     </div>
-    <p class="fmt-summary">${escapeHtml(fmt.summary)}</p>
-    ${funnelHtml}
-    <div class="fmt-tab-area"></div>
-    <div class="fmt-fields">${fieldsHtml}</div>
+    <div class="fmt-sheet-body" id="fmtBody"></div>
   `
-  box.querySelector('.fmt-close').onclick = onClose
+  document.body.append(backdrop, sheet)
 
-  const tabArea = box.querySelector('.fmt-tab-area')
-  if (fmt.tabs && fmt.tabs.length) {
-    const renderTab = idx => {
-      const t = fmt.tabs[idx]
-      tabArea.innerHTML = `
-        <div class="fmt-tabs">${fmt.tabs.map((x, j) => `<button type="button" aria-pressed="${j === idx}">${escapeHtml(x.label)}</button>`).join('')}</div>
-        <pre class="fmt-raw"><code>${escapeHtml(t.raw)}</code></pre>
-        <div class="fmt-verdict">${escapeHtml(t.verdict)}</div>
-      `
-      tabArea.querySelectorAll('.fmt-tabs button').forEach((btn, j) => {
-        btn.onclick = () => renderTab(j)
-      })
-    }
-    renderTab(0)
-  } else if (fmt.raw) {
-    tabArea.innerHTML = `<pre class="fmt-raw"><code>${escapeHtml(fmt.raw)}</code></pre>`
+  let activeBtn = null
+  function close() {
+    backdrop.classList.remove('open')
+    sheet.classList.remove('open')
+    if (activeBtn) { activeBtn.setAttribute('aria-expanded', 'false'); activeBtn = null }
   }
-  return box
+  backdrop.onclick = close
+  sheet.querySelector('#fmtClose').onclick = close
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheet.classList.contains('open')) close() })
+
+  function open(fmtKey, hiTags, ctxLabel, triggerBtn) {
+    const fmt = window.WES_FORMATS?.[fmtKey]
+    if (!fmt) return
+    if (activeBtn && activeBtn !== triggerBtn) activeBtn.setAttribute('aria-expanded', 'false')
+    activeBtn = triggerBtn || null
+    if (activeBtn) activeBtn.setAttribute('aria-expanded', 'true')
+
+    const hiSet = new Set(hiTags || [])
+    sheet.querySelector('#fmtCtx').textContent = ctxLabel || '檔案格式解剖'
+    sheet.querySelector('#fmtTitle').textContent = fmt.name
+    sheet.querySelector('#fmtBadge').textContent = fmt.badge
+
+    const funnelHtml = fmt.funnel ? `
+      <div class="fmt-funnel">
+        <div class="fmt-funnel-bar">${fmt.funnel.map(f => `<span style="width:${Math.max(f.pct, 1.5)}%;background:${f.color}" title="${f.label}: ${f.n}"></span>`).join('')}</div>
+        <div class="fmt-funnel-keys">${fmt.funnel.map(f => `<span><i style="background:${f.color}"></i>${f.label} <strong>${f.n.toLocaleString('en-US')}</strong> (${f.pct}%)</span>`).join('')}</div>
+      </div>` : ''
+
+    const fieldsHtml = (fmt.fields || []).map(f => {
+      const isHi = hiSet.has(f.tag)
+      const dot = isHi ? '<span class="fmt-dot">本工具必看</span>' : ''
+      return `<div class="fmt-row${isHi ? ' hi' : ''}">
+        <div class="fmt-row-k"><span>${escapeHtml(f.key)}</span>${dot}</div>
+        <div>${escapeHtml(f.meaning)}</div>
+        <div class="fmt-why">避坑：${escapeHtml(f.why)}</div>
+      </div>`
+    }).join('')
+
+    const body = sheet.querySelector('#fmtBody')
+    body.innerHTML = `
+      <p class="fmt-summary">${escapeHtml(fmt.summary)}</p>
+      ${funnelHtml}
+      <div class="fmt-tab-area"></div>
+      <div class="fmt-list">${fieldsHtml}</div>
+    `
+
+    const tabArea = body.querySelector('.fmt-tab-area')
+    if (fmt.tabs && fmt.tabs.length) {
+      const renderTab = idx => {
+        const t = fmt.tabs[idx]
+        tabArea.innerHTML = `
+          <div class="fmt-tabs">${fmt.tabs.map((x, j) => `<button type="button" aria-pressed="${j === idx}">${escapeHtml(x.label)}</button>`).join('')}</div>
+          <pre class="fmt-raw"><code>${escapeHtml(t.raw)}</code></pre>
+          <div class="fmt-verdict">${escapeHtml(t.verdict)}</div>
+        `
+        tabArea.querySelectorAll('.fmt-tabs button').forEach((btn, j) => { btn.onclick = () => renderTab(j) })
+      }
+      renderTab(0)
+    } else if (fmt.raw) {
+      tabArea.innerHTML = `<pre class="fmt-raw"><code>${escapeHtml(fmt.raw)}</code></pre>`
+    }
+
+    body.scrollTop = 0
+    backdrop.classList.add('open')
+    sheet.classList.add('open')
+  }
+
+  sheetApi = { open, close }
 }
 
 function mountToolIOFlows() {
   const flows = window.WES_TOOL_FLOWS
-  if (!flows) return
+  if (!flows || !sheetApi) return
   for (const [toolId, spec] of Object.entries(flows)) {
     const entry = document.getElementById(toolId)
     if (!entry) continue
     const introP = entry.querySelector('summary + p')
     if (!introP) continue
+    const toolName = entry.querySelector('summary')?.textContent?.trim() || toolId
 
     const strip = document.createElement('div')
     strip.className = 'io-strip'
     strip.setAttribute('aria-label', '輸入與輸出檔案格式流程')
-    const drawerHost = document.createElement('div')
-    drawerHost.className = 'io-drawer-host'
 
-    const makePill = (item, kind) => {
-      const btn = document.createElement('button')
-      btn.type = 'button'
-      btn.className = 'io-pill' + (kind === 'out' ? ' out' : '')
-      btn.setAttribute('aria-expanded', 'false')
-      btn.innerHTML = `<span class="io-tag">${kind === 'out' ? 'OUT' : 'IN'}</span><span>${escapeHtml(item.label)}</span>`
-      btn.dataset.fmt = item.fmt
-      btn.dataset.hi = JSON.stringify(item.hi || [])
-      return btn
+    const makeCol = (title, items, kind) => {
+      const col = document.createElement('div')
+      col.className = 'io-col'
+      col.innerHTML = `<span class="io-col-lbl">${title}</span>`
+      for (const item of items) {
+        const btn = document.createElement('button')
+        btn.type = 'button'
+        btn.className = 'io-pill'
+        btn.setAttribute('aria-expanded', 'false')
+        btn.innerHTML = `<span>${escapeHtml(item.label)}</span><span class="io-go">檢視 →</span>`
+        btn.onclick = () => sheetApi.open(item.fmt, item.hi, `${toolName} · ${kind === 'out' ? '輸出格式' : '輸入格式'}`, btn)
+        col.appendChild(btn)
+      }
+      return col
     }
 
-    const inGroup = document.createElement('span')
-    inGroup.className = 'io-group'
-    spec.inputs.forEach(item => inGroup.appendChild(makePill(item, 'in')))
-
+    const inCol = makeCol('INPUT', spec.inputs, 'in')
     const arr1 = document.createElement('span')
     arr1.className = 'io-arrow'
     arr1.textContent = '→'
 
-    const act = document.createElement('span')
-    act.className = 'io-action'
-    act.textContent = spec.action
+    const mid = document.createElement('div')
+    mid.className = 'io-mid'
+    mid.innerHTML = `${escapeHtml(spec.action)}<span class="io-sub">點左右檔案，右側展開格式解剖</span>`
 
     const arr2 = document.createElement('span')
     arr2.className = 'io-arrow'
     arr2.textContent = '→'
 
-    const outGroup = document.createElement('span')
-    outGroup.className = 'io-group'
-    spec.outputs.forEach(item => outGroup.appendChild(makePill(item, 'out')))
-
-    const hint = document.createElement('span')
-    hint.className = 'io-hint'
-    hint.textContent = '點任一檔案看人類可讀格式'
-
-    strip.append(inGroup, arr1, act, arr2, outGroup, hint)
-    introP.after(strip, drawerHost)
-
-    let activeBtn = null
-    const closeDrawer = () => {
-      drawerHost.innerHTML = ''
-      if (activeBtn) activeBtn.setAttribute('aria-expanded', 'false')
-      activeBtn = null
-    }
-    const openPill = btn => {
-      if (activeBtn === btn) { closeDrawer(); return }
-      closeDrawer()
-      activeBtn = btn
-      btn.setAttribute('aria-expanded', 'true')
-      const drawer = renderFormatDrawer(btn.dataset.fmt, JSON.parse(btn.dataset.hi), closeDrawer)
-      if (drawer) drawerHost.appendChild(drawer)
-    }
-    strip.querySelectorAll('.io-pill').forEach(btn => { btn.onclick = () => openPill(btn) })
-
-    // Open DeepSomatic's output format demo by default so readers immediately see the interactive dissector!
-    if (toolId === 'deepsomatic') {
-      const outBtn = outGroup.querySelector('.io-pill')
-      if (outBtn) openPill(outBtn)
-    }
+    const outCol = makeCol('OUTPUT', spec.outputs, 'out')
+    strip.append(inCol, arr1, mid, arr2, outCol)
+    introP.after(strip)
   }
 }
 
 function mountSameLocusDemo() {
   const host = $('#sameLocusDemo')
   const items = window.WES_SAME_LOCUS
+  const sw = $('#part2Switch')
+  const cmpPanel = $('#part2ComparePanel')
   if (!host || !items) return
+
+  if (sw && cmpPanel) {
+    const btns = [...sw.querySelectorAll('button')]
+    btns.forEach(b => {
+      b.onclick = () => {
+        const v = b.dataset.view
+        btns.forEach(x => x.setAttribute('aria-pressed', String(x === b)))
+        cmpPanel.hidden = (v !== 'compare')
+        host.hidden = (v !== 'locus')
+      }
+    })
+  }
+
   const draw = idx => {
     const d = items[idx]
     host.innerHTML = `
-      <h3>同一個公開 SEQC2 真實突變，5 家 Caller 的原始格式對照</h3>
       <p>${escapeHtml(d.note)}</p>
       <div class="fmt-tabs">${items.map((x, j) => `<button type="button" aria-pressed="${j === idx}">${escapeHtml(x.tab)}</button>`).join('')}</div>
       <table class="compare">
